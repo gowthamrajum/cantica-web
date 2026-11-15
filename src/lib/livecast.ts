@@ -34,6 +34,8 @@ export interface DeckEntry {
   label: string
   slot?: string
   slide: Slide
+  /** One of the sermon outline's slides — what "Back to outline" returns to. */
+  outline?: boolean
 }
 
 /** A service slide as the relay carries it — the fields every viewer reads. */
@@ -67,7 +69,8 @@ export function flattenDeck(items: ServiceItem[]): DeckEntry[] {
         title: it.title,
         label: s.label,
         slot: it.slot,
-        slide: toSlide(s)
+        slide: toSlide(s),
+        ...(s.outline ? { outline: true } : {})
       })
     })
   })
@@ -83,11 +86,19 @@ export function flattenDeck(items: ServiceItem[]): DeckEntry[] {
  * ahead wants to know how much of a section is left, and the titles alone
  * never said. Still lyric-free: counts, not words.
  */
-export const outlineOf = (items: ServiceItem[], liveItem: number, liveNth?: number): OrderItem[] =>
+export const outlineOf = (
+  items: ServiceItem[],
+  liveItem: number,
+  liveNth?: number,
+  /** The outline slide last on screen, as { item, nth } — "Back to outline"
+   *  returns to the section the preacher was on, not the first one. */
+  lastOutline?: { item: number; nth: number } | null
+): OrderItem[] =>
   items.map((it, i) => {
     const slides = playable(it)
     // Counted among the slides that play, so a goto to it lands where Next would.
-    const sermonOutline = slides.findIndex((s) => s.outline)
+    const seen = lastOutline?.item === i ? lastOutline.nth - 1 : -1
+    const sermonOutline = slides[seen]?.outline ? seen : slides.findIndex((s) => s.outline)
     return {
       title: it.title,
       kind: it.kind,

@@ -2,7 +2,7 @@ import { Fragment } from 'react'
 import { Icon, type IconName } from './Icons'
 import { prettyDate } from '../../lib/serviceSlot'
 import { usableLinks } from '../../lib/links'
-import { SERMON, readOutline } from '../../lib/outline'
+import { SERMON, readOutline, sectionsOf } from '../../lib/outline'
 import type { ItemKind, ServiceEnvelope, ServiceItem } from '../../lib/buildService'
 
 /** Read the order at a glance: a clip and a countdown should not both be notes. */
@@ -278,7 +278,9 @@ export function SavedServiceView({
                     <span className="list-title block">{o ? 'Edit sermon outline' : 'Add sermon outline'}</span>
                     <span className="list-sub block truncate">
                       {o
-                        ? `${o.title ? `${o.title} · ` : ''}${o.points.length} point${o.points.length === 1 ? '' : 's'}`
+                        ? `${o.title ? `${o.title} · ` : ''}${o.points.length} point${o.points.length === 1 ? '' : 's'}${
+                            sectionsOf(o).length > 1 ? ` on ${sectionsOf(o).length} slides` : ''
+                          }`
                         : 'The preacher’s points, one slide in the Sermon'}
                     </span>
                   </span>

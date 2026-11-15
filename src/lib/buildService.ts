@@ -11,7 +11,7 @@
  */
 import type { Song } from './songs'
 import { usableLinks, type ServiceLink } from './links'
-import { OUTLINE_ITEM_TITLE, isEmptyOutline, outlineSlide, type Outline } from './outline'
+import { OUTLINE_ITEM_TITLE, isEmptyOutline, outlineSlides, type Outline } from './outline'
 
 export type ServiceLang = 'both' | 'telugu' | 'english'
 
@@ -722,7 +722,7 @@ export function buildService(
       id: uid(),
       title: OUTLINE_ITEM_TITLE,
       kind: 'text',
-      slides: [outlineSlide(outline!)],
+      slides: outlineSlides(outline!),
       slot: SLOT_SERMON
     }
     items.splice(after < 0 ? items.length : after, 0, sermon)

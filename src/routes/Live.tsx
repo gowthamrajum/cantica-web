@@ -109,6 +109,12 @@ export function Live(): JSX.Element {
 
   const live = cursor >= 0 && cursor < deck.length ? deck[cursor] : null
   const upNext = cursor + 1 < deck.length ? deck[cursor + 1] : null
+  /** The sermon outline slide last on screen, so "Back to outline" returns to
+   *  the section the preacher was on. */
+  const [lastOutline, setLastOutline] = useState<{ item: number; nth: number } | null>(null)
+  useEffect(() => {
+    if (live?.outline) setLastOutline({ item: live.item, nth: live.nth })
+  }, [live])
 
   // The viewer count comes from the relay on the OPERATOR channel — subscribing
   // as a viewer would count this presenter as one of the people watching.
@@ -119,14 +125,14 @@ export function Live(): JSX.Element {
       name,
       theme,
       background,
-      order: outlineOf(items, live?.item ?? -1, live?.nth),
+      order: outlineOf(items, live?.item ?? -1, live?.nth, lastOutline),
       blackout,
       clearText,
       showLogo,
       slide: live?.slide ?? null,
       next: upNext?.slide ?? null
     }),
-    [name, theme, background, items, live, upNext, blackout, clearText, showLogo]
+    [name, theme, background, items, live, upNext, blackout, clearText, showLogo, lastOutline]
   )
 
   // Publish on every change, coalesced: moving a slide changes the frame two or

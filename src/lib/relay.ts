@@ -482,7 +482,10 @@ export async function removeBackground(pin: string, id: number): Promise<{ ok: t
 // presenter finds it inside the Sermon exactly where it always did.
 export interface SermonOutline {
   title: string
+  /** every point, flattened — what an older reader shows on one slide */
   points: string[]
+  /** the points split into slides; absent for a one-slide outline */
+  sections?: string[][]
 }
 
 /** The service's outline, or null when it has none; undefined if unreachable. */
