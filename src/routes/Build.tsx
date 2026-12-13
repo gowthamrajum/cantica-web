@@ -385,7 +385,15 @@ export function Build(): JSX.Element {
       setNote(`Changed to ${ref}`)
       return true
     }
-    setPicks((p) => [...p, { key: `p-${ch}-${p.length}`, type: 'psalm', chapter: ch, verses, whole, lang }])
+    // A second psalm lands directly after the first, so the two read as one
+    // responsive reading under a single heading (buildService merges psalms
+    // that sit next to each other). Dragging it elsewhere splits them again.
+    setPicks((p) => {
+      const pick: Pick = { key: `p-${ch}-${p.length}`, type: 'psalm', chapter: ch, verses, whole, lang }
+      let last = -1
+      p.forEach((x, j) => x.type === 'psalm' && (last = j))
+      return last < 0 ? [...p, pick] : [...p.slice(0, last + 1), pick, ...p.slice(last + 1)]
+    })
     setNote(`Added ${ref}`)
     return true
   }

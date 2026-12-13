@@ -570,6 +570,14 @@ export interface PsalmVerse {
   english: string
 }
 
+export interface PsalmReading {
+  chapter: number
+  verses: PsalmVerse[]
+  lang?: ServiceLang
+  /** The verses are the entire chapter: reference it as "Psalm 23", not "Psalm 23:1-6". */
+  whole?: boolean
+}
+
 /**
  * A psalm becomes the same two items Cantica's own add-psalm makes: a Responsive
  * Reading heading, then one scripture slide per verse captioned with its
@@ -579,45 +587,61 @@ export function psalmToItems(
   chapter: number,
   verses: PsalmVerse[] = [],
   lang: ServiceLang = 'both',
-  /** The verses are the entire chapter: reference it as "Psalm 23", not "Psalm 23:1-6". */
   whole = false
 ): ServiceItem[] {
-  const list = (verses ?? []).filter((v) => v && (v.telugu || v.english))
-  if (!list.length) return []
+  return psalmsToItems([{ chapter, verses, lang, whole }])
+}
 
-  const nums = list.map((v) => Number(v.verse)).filter((n) => Number.isFinite(n))
-  const lo = nums.length ? Math.min(...nums) : null
-  const hi = nums.length ? Math.max(...nums) : null
-  const reference =
-    whole || lo == null ? String(chapter) : lo === hi ? `${chapter}:${lo}` : `${chapter}:${lo}-${hi}`
+/**
+ * Psalms read one after another (Psalm 1 then Psalm 2) are ONE responsive
+ * reading: a single heading naming every chapter — "Psalm 1, 2" — followed by
+ * each psalm's verses as its own item. The verse items keep their own titles
+ * ("Psalm 1", "Psalm 2"), which is what deckToPicks reads them back from.
+ */
+export function psalmsToItems(readings: PsalmReading[]): ServiceItem[] {
+  const parts: { reference: string; item: ServiceItem }[] = []
+  for (const r of readings) {
+    const lang = r.lang ?? 'both'
+    const list = (r.verses ?? []).filter((v) => v && (v.telugu || v.english))
+    const nums = list.map((v) => Number(v.verse)).filter((n) => Number.isFinite(n))
+    const lo = nums.length ? Math.min(...nums) : null
+    const hi = nums.length ? Math.max(...nums) : null
+    const reference =
+      r.whole || lo == null ? String(r.chapter) : lo === hi ? `${r.chapter}:${lo}` : `${r.chapter}:${lo}-${hi}`
 
+    const slides: ServiceSlide[] = list
+      .map((v) => {
+        const ref = `Psalm ${r.chapter}:${v.verse}`
+        const te = String(v.telugu ?? '').trim()
+        const en = String(v.english ?? '').trim()
+        const lines = (lang === 'telugu' ? [te] : lang === 'english' ? [en] : [te, en]).filter(Boolean)
+        return { id: uid(), kind: 'scripture' as const, label: ref, lines, caption: ref }
+      })
+      .filter((s) => s.lines.length > 0)
+    if (!slides.length) continue
+    parts.push({ reference, item: { id: uid(), title: `Psalm ${reference}`, kind: 'scripture', slides } })
+  }
+  if (!parts.length) return []
+
+  const reference = parts.map((x) => x.reference).join(', ')
   const heading: ServiceItem = {
     id: uid(),
-    title: 'Responsive Reading',
+    title: RESPONSIVE_READING,
     kind: 'scripture',
     slides: [
       {
         id: uid(),
         kind: 'text',
-        label: 'Responsive Reading',
-        lines: ['ఉత్తర ప్రత్యుత్తర వాక్య పఠనం', 'Responsive Reading', `కీర్తనలు ${reference}`, `Psalm ${reference}`]
+        label: RESPONSIVE_READING,
+        lines: ['ఉత్తర ప్రత్యుత్తర వాక్య పఠనం', RESPONSIVE_READING, `కీర్తనలు ${reference}`, `Psalm ${reference}`]
       }
     ]
   }
-
-  const slides: ServiceSlide[] = list
-    .map((v) => {
-      const ref = `Psalm ${chapter}:${v.verse}`
-      const te = String(v.telugu ?? '').trim()
-      const en = String(v.english ?? '').trim()
-      const lines = (lang === 'telugu' ? [te] : lang === 'english' ? [en] : [te, en]).filter(Boolean)
-      return { id: uid(), kind: 'scripture' as const, label: ref, lines, caption: ref }
-    })
-    .filter((s) => s.lines.length > 0)
-  if (!slides.length) return []
-
-  return [heading, { id: uid(), title: `Psalm ${reference}`, kind: 'scripture', slides }]
+  return [heading, ...parts.map((x) => x.item)]
 }
+
+/** The title of a responsive reading's heading item. */
+export const RESPONSIVE_READING = 'Responsive Reading'
 
 /** Cantica's DEFAULT_THEME / DEFAULT_BACKGROUND (mirror of shared/types.ts). */
 const CANTICA_THEME = {
@@ -688,7 +712,9 @@ export function buildService(
   outline: Outline | null = null
 ): ServiceEnvelope {
   const items: ServiceItem[] = []
-  for (const p of picks) {
+  /** Psalms seen in a row, waiting for the run to end so they share a heading. */
+  let run: PsalmReading[] = []
+  for (const [at, p] of picks.entries()) {
     if (p.type === 'song') {
       // A '+general' role emits the song twice — once into the worship set,
       // once into its slot. songToItem is called per copy so each carries its
@@ -717,8 +743,13 @@ export function buildService(
         slot: SLOT_MEDIA
       })
     } else {
+      // Consecutive psalms are one responsive reading under one heading; the
+      // run is gathered here and emitted when it ends (or at the end of picks).
+      run.push(p)
+      if (picks[at + 1]?.type === 'psalm') continue
       // A psalm is a reading, never the offering song.
-      items.push(...psalmToItems(p.chapter, p.verses, p.lang ?? 'both', p.whole).map((it) => ({ ...it, slot: SLOT_WORSHIP })))
+      items.push(...psalmsToItems(run).map((it) => ({ ...it, slot: SLOT_WORSHIP })))
+      run = []
     }
   }
   if (!isEmptyOutline(outline)) {

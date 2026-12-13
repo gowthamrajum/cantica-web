@@ -1,4 +1,4 @@
-import type { ServiceEnvelope, ServiceItem } from './buildService'
+import { RESPONSIVE_READING, type ServiceEnvelope, type ServiceItem } from './buildService'
 import { usableLinks, type ServiceLink } from './links'
 
 /**
@@ -82,6 +82,8 @@ const blocksOf = (item: ServiceItem): string[][] =>
  * Group items into pages.
  *
  * A psalm arrives as TWO items — a "Responsive Reading" heading and the verses
+ * (psalms read back to back share one heading; the second psalm's verses then
+ * get their own page)
  * — because that is the pair Cantica presents. On paper a heading alone on its
  * own sheet is just a wasted page, so it folds into the verses' page as a
  * lead-in. The pairing is identified structurally (a single-slide scripture
@@ -93,8 +95,14 @@ function toPages(items: ServiceItem[]): PdfPage[] {
   for (let i = 0; i < items.length; i++) {
     const it = items[i]
     const next = items[i + 1]
+    // Matched by title as well as shape: with psalms merged under one heading,
+    // a one-verse psalm (Psalm 23:1) followed by the next psalm has the same
+    // shape and would otherwise swallow its neighbour as if it were a heading.
     const isHeading =
-      it.kind === 'scripture' && next?.kind === 'scripture' && (it.slides?.length ?? 0) === 1
+      it.kind === 'scripture' &&
+      next?.kind === 'scripture' &&
+      (it.slides?.length ?? 0) === 1 &&
+      it.title === RESPONSIVE_READING
     if (isHeading) {
       pages.push({
         title: next.title,
