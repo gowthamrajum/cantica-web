@@ -4,7 +4,7 @@ import { Segmented } from './Segmented'
 import { Icon } from './Icons'
 import { SearchField } from './SearchField'
 import { countSongs, searchSongs, type SongMeta } from '../../lib/songs'
-import { PsalmFields } from './PsalmFields'
+import { PsalmFields, type PsalmRef } from './PsalmFields'
 
 export type PickSource = 'songs' | 'psalms'
 
@@ -31,17 +31,20 @@ export function ServicePickerSheet({
   onSourceChange,
   onClose,
   onPickSong,
-  onAddPsalm
+  onAddPsalm,
+  maxPsalms = 1
 }: {
   open: boolean
   source: PickSource
-  /** False once the service already has its psalms (MAX_PSALMS) — see Build.tsx. */
+  /** False once the service already has its psalm reading — see Build.tsx. */
   allowPsalms: boolean
   onSourceChange: (s: PickSource) => void
   onClose: () => void
   onPickSong: (meta: SongMeta) => void
   /** Resolves true when the psalm was added, so the sheet knows to close. */
-  onAddPsalm: (chapter: string, from: string, to: string) => Promise<boolean>
+  onAddPsalm: (refs: PsalmRef[]) => Promise<boolean>
+  /** How many psalms the reading may take, all entered in this one sheet. */
+  maxPsalms?: number
 }): JSX.Element {
   // ----- songs -----
   const [q, setQ] = useState('')
@@ -91,7 +94,7 @@ export function ServicePickerSheet({
 
   return (
     <Sheet open={open} title="Add to service" onClose={onClose}>
-      {/* With the psalms already placed there is nothing to switch between, so
+      {/* With the reading already placed there is nothing to switch between, so
           the control goes rather than sitting there disabled. */}
       {allowPsalms && (
         <div className="px-[var(--gutter)]">
@@ -160,8 +163,9 @@ export function ServicePickerSheet({
         <div className="mt-3">
           <PsalmFields
             submitVerb="Add"
-            onSubmit={async (c, f, t) => {
-              const ok = await onAddPsalm(c, f, t)
+            max={maxPsalms}
+            onSubmit={async (refs) => {
+              const ok = await onAddPsalm(refs)
               if (ok) onClose()
               return ok
             }}

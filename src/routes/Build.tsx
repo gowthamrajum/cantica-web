@@ -18,7 +18,7 @@ import { usableLinks, type ServiceLink } from '../lib/links'
 import { ConfirmSheet } from '../components/app/ConfirmSheet'
 import { Sheet } from '../components/app/Sheet'
 import { ListGroup, ListRow } from '../components/app/List'
-import { PsalmFields } from '../components/app/PsalmFields'
+import { PsalmFields, type PsalmRef } from '../components/app/PsalmFields'
 import { Collapsible } from '../components/app/Collapsible'
 import { useDisclosure } from '../components/app/useDisclosure'
 import { useRowDrag } from '../components/app/useRowDrag'
@@ -52,7 +52,7 @@ import { attachToPdf } from '../lib/attachToPdf'
 import {
   buildService,
   countSlides,
-  psalmToItems,
+  psalmsToItems,
   roleAlsoGeneral,
   songToItem,
   type Pick,
@@ -81,7 +81,7 @@ import {
  * offering" on a chip this size wraps or truncates to something worse than
  * either half.
  */
-/** How many responsive readings one service may carry — two chapters, e.g. Psalm 1 and Psalm 2. */
+/** How many psalms one responsive reading may carry — e.g. Psalm 1 and Psalm 2, chosen together. */
 const MAX_PSALMS = 2
 
 const ROLE_CHIP: Record<string, string> = {
@@ -228,7 +228,7 @@ export function Build(): JSX.Element {
   }
 
   /** Guards the picker against reopening on a tab that no longer exists. */
-  const pickerSource = (): PickSource => (canAddPsalm ? source : 'songs')
+  const pickerSource = (): PickSource => (hasPsalm ? 'songs' : source)
 
   // A song is arranged before it lands: which stanzas play, and which repeats.
   // Picking one closes the picker so the structure sheet has the screen to
@@ -310,13 +310,14 @@ export function Build(): JSX.Element {
     setPicks((p) => p.map((x, j) => (j === i && x.type === 'song' ? { ...x, role } : x)))
 
   /**
-   * A service takes at most MAX_PSALMS responsive readings (e.g. Psalm 1 and
-   * Psalm 2), so once that many are placed the way to add another is withdrawn
-   * rather than left to be refused later. Each psalm stays its own pick — its
-   * own heading and verses — so either can be changed, reordered or removed.
+   * A service takes one responsive reading — of up to MAX_PSALMS psalms, all
+   * chosen together in the psalm sheet. Once it is placed the way to add another
+   * is withdrawn; a psalm is added to the reading by opening it (the gear) and
+   * adding a row there. Each psalm stays its own pick, so either can be changed,
+   * reordered or removed.
    */
   const psalmCount = picks.filter((p) => p.type === 'psalm').length
-  const canAddPsalm = psalmCount < MAX_PSALMS
+  const hasPsalm = psalmCount > 0
 
   /** Communion is only served on the month's first Sunday. */
   const firstSunday = isFirstSundayOfMonth(slot.date)
@@ -336,65 +337,72 @@ export function Build(): JSX.Element {
   }, [firstSunday])
 
   // ----- psalms -----
-  // Returns whether it landed, so the picker knows whether to close.
-  const addPsalm = async (
-    chapter: string,
-    from: string,
-    to: string,
-    replaceAt?: number
-  ): Promise<boolean> => {
-    if (replaceAt == null && !canAddPsalm) {
-      setNote(`A service takes up to ${MAX_PSALMS} psalms.`)
-      return false
-    }
-    const ch = Math.max(1, Math.min(150, Number(chapter) || 1))
+  /**
+   * Psalm references → picks, or null (with the reason on the note) when any of
+   * them names nothing. All or nothing: a reading that half-lands is a surprise.
+   */
+  const resolvePsalms = async (
+    refs: PsalmRef[],
+    language: ServiceLang
+  ): Promise<{ picks: (Pick & { type: 'psalm' })[]; label: string } | null> => {
     const [te, en] = await Promise.all([loadBible('telugu'), loadBible('web')])
-    const teV = te.byBook['Psalms']?.[ch] ?? []
-    const enV = en.byBook['Psalms']?.[ch] ?? []
-    const enByVerse = new Map(enV.map((v) => [v.verse, v.text]))
-    let verses: PsalmVerse[] = teV.map((v) => ({
-      verse: v.verse,
-      telugu: v.text,
-      english: enByVerse.get(v.verse) ?? ''
-    }))
-    const lo = Number(from)
-    const hi = Number(to)
-    if (from.trim() && to.trim()) {
-      if (lo > hi) {
-        setNote('First verse must not be after the last.')
-        return false
+    const out: (Pick & { type: 'psalm' })[] = []
+    const shorts: string[] = []
+    for (const [n, r] of refs.entries()) {
+      const ch = Math.max(1, Math.min(150, Number(r.chapter) || 1))
+      const teV = te.byBook['Psalms']?.[ch] ?? []
+      const enByVerse = new Map((en.byBook['Psalms']?.[ch] ?? []).map((v) => [v.verse, v.text]))
+      let verses: PsalmVerse[] = teV.map((v) => ({
+        verse: v.verse,
+        telugu: v.text,
+        english: enByVerse.get(v.verse) ?? ''
+      }))
+      const lo = Number(r.from)
+      const hi = Number(r.to)
+      if (r.from.trim() && r.to.trim()) {
+        if (lo > hi) {
+          setNote('First verse must not be after the last.')
+          return null
+        }
+        verses = verses.filter((v) => v.verse >= lo && v.verse <= hi)
       }
-      verses = verses.filter((v) => v.verse >= lo && v.verse <= hi)
+      if (!verses.length) {
+        setNote(`No verses for Psalm ${ch}${r.from.trim() ? `:${lo}-${hi}` : ''}.`)
+        return null
+      }
+      // 1 to the last verse typed out by hand is still the whole psalm.
+      const whole = verses.length === teV.length
+      shorts.push(whole ? `${ch}` : `${ch}:${lo}-${hi}`)
+      out.push({ key: `p-${ch}-${Date.now().toString(36)}-${n}`, type: 'psalm', chapter: ch, verses, whole, lang: language })
     }
-    if (!verses.length) {
-      setNote('No verses for that reference.')
+    return out.length ? { picks: out, label: `Psalm ${shorts.join(', ')}` } : null
+  }
+
+  /**
+   * Add a reading — or, with replaceAt, put these psalms where that one psalm
+   * was (the edit sheet, which can also grow it by a psalm). Returns whether it
+   * landed, so the sheet knows whether to close.
+   */
+  const addPsalms = async (refs: PsalmRef[], replaceAt?: number): Promise<boolean> => {
+    const others = replaceAt == null ? psalmCount : psalmCount - 1
+    if (!refs.length) return false
+    if (others + refs.length > MAX_PSALMS) {
+      setNote(`A reading takes up to ${MAX_PSALMS} psalms.`)
       return false
     }
-    // 1 to the last verse typed out by hand is still the whole psalm.
-    const whole = verses.length === teV.length
-    const ref = `Psalm ${ch}${whole ? '' : `:${lo}-${hi}`}`
+    const old = replaceAt != null ? picks[replaceAt] : undefined
+    const language = old && old.type !== 'media' ? old.lang : lang
+    const resolved = await resolvePsalms(refs, language)
+    if (!resolved) return false
     if (replaceAt != null) {
       const at = replaceAt
-      setPicks((p) =>
-        p.map((x, j) =>
-          j === at
-            ? { key: x.key, type: 'psalm', chapter: ch, verses, whole, lang: x.type === 'media' ? 'both' : x.lang }
-            : x
-        )
-      )
-      setNote(`Changed to ${ref}`)
+      setPicks((p) => [...p.slice(0, at), ...resolved.picks, ...p.slice(at + 1)])
+      setNote(`Changed to ${resolved.label}`)
       return true
     }
-    // A second psalm lands directly after the first, so the two read as one
-    // responsive reading under a single heading (buildService merges psalms
-    // that sit next to each other). Dragging it elsewhere splits them again.
-    setPicks((p) => {
-      const pick: Pick = { key: `p-${ch}-${p.length}`, type: 'psalm', chapter: ch, verses, whole, lang }
-      let last = -1
-      p.forEach((x, j) => x.type === 'psalm' && (last = j))
-      return last < 0 ? [...p, pick] : [...p.slice(0, last + 1), pick, ...p.slice(last + 1)]
-    })
-    setNote(`Added ${ref}`)
+    // Together, at the end — one run of psalms, so they share one heading.
+    setPicks((p) => [...p, ...resolved.picks])
+    setNote(`Added ${resolved.label}`)
     return true
   }
 
@@ -838,41 +846,15 @@ export function Build(): JSX.Element {
   }
 
   /**
-   * A psalm reference → the pair of items Cantica presents it as: a Responsive
-   * Reading heading and the verses. Returns null when the reference names
-   * nothing, so the sheet can stay open and say so.
+   * Psalm references → the items Cantica presents them as: one Responsive
+   * Reading heading, then each psalm's verses. Returns null when a reference
+   * names nothing, so the sheet can stay open and say so.
    */
-  const psalmItemsFor = async (
-    chapter: string,
-    from: string,
-    to: string
-  ): Promise<{ items: ServiceItem[]; label: string } | null> => {
-    const ch = Math.max(1, Math.min(150, Number(chapter) || 1))
-    const [te, en] = await Promise.all([loadBible('telugu'), loadBible('web')])
-    const enByVerse = new Map((en.byBook['Psalms']?.[ch] ?? []).map((v) => [v.verse, v.text]))
-    const teV = te.byBook['Psalms']?.[ch] ?? []
-    let verses: PsalmVerse[] = teV.map((v) => ({
-      verse: v.verse,
-      telugu: v.text,
-      english: enByVerse.get(v.verse) ?? ''
-    }))
-    const lo = Number(from)
-    const hi = Number(to)
-    if (from.trim() && to.trim()) {
-      if (lo > hi) {
-        setNote('First verse must not be after the last.')
-        return null
-      }
-      verses = verses.filter((v) => v.verse >= lo && v.verse <= hi)
-    }
-    if (!verses.length) {
-      setNote('No verses for that reference.')
-      return null
-    }
-    const whole = verses.length === teV.length
-    const items = psalmToItems(ch, verses, lang, whole)
-    if (!items.length) return null
-    return { items, label: `Psalm ${ch}${whole ? '' : `:${lo}-${hi}`}` }
+  const psalmItemsFor = async (refs: PsalmRef[]): Promise<{ items: ServiceItem[]; label: string } | null> => {
+    const resolved = await resolvePsalms(refs, lang)
+    if (!resolved) return null
+    const items = psalmsToItems(resolved.picks)
+    return items.length ? { items, label: resolved.label } : null
   }
 
   /**
@@ -1234,8 +1216,9 @@ export function Build(): JSX.Element {
         <Sheet open={addKind === 'psalm'} title="Add a responsive reading" onClose={() => setAddKind(null)}>
           <PsalmFields
             submitVerb="Add"
-            onSubmit={async (c, f, t) => {
-              const built = await psalmItemsFor(c, f, t)
+            max={MAX_PSALMS}
+            onSubmit={async (refs) => {
+              const built = await psalmItemsFor(refs)
               if (!built) return false
               addToDeck(built.items, built.label)
               return true
@@ -1579,9 +1562,9 @@ export function Build(): JSX.Element {
           <button className="btn-app btn-app-quiet flex-1 text-[15px]" onClick={() => openPicker('songs')}>
             <Icon name="plus" size={17} strokeWidth={2.4} /> Add song
           </button>
-          {canAddPsalm && (
+          {!hasPsalm && (
             <button className="btn-app btn-app-quiet flex-1 text-[15px]" onClick={() => openPicker('psalms')}>
-              <Icon name="plus" size={17} strokeWidth={2.4} /> {psalmCount ? 'Add another psalm' : 'Add psalm'}
+              <Icon name="plus" size={17} strokeWidth={2.4} /> Add psalm
             </button>
           )}
         </div>
@@ -1699,8 +1682,10 @@ export function Build(): JSX.Element {
             key={`${editingPsalm.at}-${editingPsalm.chapter}`}
             initial={editingPsalm}
             submitVerb="Save"
-            onSubmit={async (c, f, t) => {
-              const ok = await addPsalm(c, f, t, editingPsalm.at)
+            // This psalm plus room for whatever the reading has left.
+            max={MAX_PSALMS - psalmCount + 1}
+            onSubmit={async (refs) => {
+              const ok = await addPsalms(refs, editingPsalm.at)
               if (ok) setEditingPsalm(null)
               return ok
             }}
@@ -1711,11 +1696,12 @@ export function Build(): JSX.Element {
       <ServicePickerSheet
         open={pickerOpen}
         source={pickerSource()}
-        allowPsalms={canAddPsalm}
+        allowPsalms={!hasPsalm}
+        maxPsalms={MAX_PSALMS}
         onSourceChange={setSource}
         onClose={() => setPickerOpen(false)}
         onPickSong={(m) => void openSong(m)}
-        onAddPsalm={addPsalm}
+        onAddPsalm={(refs) => addPsalms(refs)}
       />
 
       <SavedServicesSheet
