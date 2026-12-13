@@ -50,6 +50,9 @@ export function Stage({ state, standbyName = 'Telugu Community Church' }: { stat
   const showLines = !timer && !composed && lines.length > 0
   const qrOn = !!slide?.qr && !composed && !timer
   const caption = !composed ? slide?.caption || '' : ''
+  // A sermon outline's caption is its header, so it goes ABOVE the points —
+  // matching Lumen's Stage — not at the foot where a verse's reference sits.
+  const heading = slide?.outline && !timer && !qrOn ? caption : ''
 
   // Single-line lyric slides keep each line on ONE line by shrinking the font to
   // fit the widest line (the sizeFor value is the ceiling), matching obs.html.
@@ -131,6 +134,7 @@ export function Stage({ state, standbyName = 'Telugu Community Church' }: { stat
       ) : (
         <div className={`stage-content${qrOn ? ' has-qr' : ''}`}>
           <div className="stage-text-wrap">
+            {heading && <div className={`stage-heading${outlineOn(theme) ? ' outline' : ''}`}>{heading}</div>}
             {timer && (
               <div className={`stage-lyrics${textEffectClass(theme) || ' shadow'}`} style={{ fontSize: sizeFor(1, scale * 1.6) }}>
                 <span className="line">{slide?.kind === 'clock' ? fmtClock() : fmtCountdown(slide?.countdownTo)}</span>
@@ -147,7 +151,7 @@ export function Stage({ state, standbyName = 'Telugu Community Church' }: { stat
                 ))}
               </div>
             )}
-            {(caption || (timer && slide?.message)) && (
+            {((caption && !heading) || (timer && slide?.message)) && (
               <div className={`stage-caption${outlineOn(theme) ? ' outline' : ''}`}>{caption || slide?.message}</div>
             )}
           </div>

@@ -9,7 +9,7 @@ import { makeOutline, pointsOf, sectionsOf, type Outline } from '../../lib/outli
  * A long outline on one slide shrinks until nobody can read it, so the points
  * are written slide by slide: one box per slide, and "Add a slide" for the next
  * section of the sermon. Each becomes its own slide inside the sermon, straight
- * after the card, all carrying the title. A verse quoted during the sermon comes
+ * after the card, all carrying the header (the title) above the points. A verse quoted during the sermon comes
  * back to whichever of them was up, and the phone offers "Back to outline".
  *
  * The text is held here, raw, and only the parsed outline goes up: parsing on
@@ -47,16 +47,20 @@ export function SermonOutlineFields({
 
   return (
     <div className="mt-1 space-y-2 px-[var(--gutter)]">
-      <input
-        className="search-field w-full"
-        type="text"
-        placeholder="Sermon title (optional)"
-        value={title}
-        onChange={(e) => {
-          setTitle(e.target.value)
-          emit(e.target.value, bodies)
-        }}
-      />
+      {/* The header sits above the points on every outline slide. */}
+      <label className="block">
+        <span className="list-label !p-0">Sermon Outline Header (optional)</span>
+        <input
+          className="search-field mt-1 w-full"
+          type="text"
+          placeholder="The Good Shepherd"
+          value={title}
+          onChange={(e) => {
+            setTitle(e.target.value)
+            emit(e.target.value, bodies)
+          }}
+        />
+      </label>
       {bodies.map((body, i) => (
         <div key={i}>
           {many && (

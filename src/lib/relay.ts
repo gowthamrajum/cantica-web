@@ -31,6 +31,8 @@ export interface Slide {
   caption?: string
   qr?: string
   singleLine?: boolean
+  /** a sermon outline slide: its caption is the outline's header, drawn above the points */
+  outline?: boolean
   countdownTo?: number
   message?: string
 }
