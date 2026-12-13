@@ -81,6 +81,9 @@ import {
  * offering" on a chip this size wraps or truncates to something worse than
  * either half.
  */
+/** How many responsive readings one service may carry — two chapters, e.g. Psalm 1 and Psalm 2. */
+const MAX_PSALMS = 2
+
 const ROLE_CHIP: Record<string, string> = {
   general: 'General',
   offering: 'Offering',
@@ -225,7 +228,7 @@ export function Build(): JSX.Element {
   }
 
   /** Guards the picker against reopening on a tab that no longer exists. */
-  const pickerSource = (): PickSource => (hasPsalm ? 'songs' : source)
+  const pickerSource = (): PickSource => (canAddPsalm ? source : 'songs')
 
   // A song is arranged before it lands: which stanzas play, and which repeats.
   // Picking one closes the picker so the structure sheet has the screen to
@@ -307,10 +310,13 @@ export function Build(): JSX.Element {
     setPicks((p) => p.map((x, j) => (j === i && x.type === 'song' ? { ...x, role } : x)))
 
   /**
-   * A service takes one responsive reading, so once a psalm is placed the way
-   * to add another is withdrawn rather than left to be refused later.
+   * A service takes at most MAX_PSALMS responsive readings (e.g. Psalm 1 and
+   * Psalm 2), so once that many are placed the way to add another is withdrawn
+   * rather than left to be refused later. Each psalm stays its own pick — its
+   * own heading and verses — so either can be changed, reordered or removed.
    */
-  const hasPsalm = picks.some((p) => p.type === 'psalm')
+  const psalmCount = picks.filter((p) => p.type === 'psalm').length
+  const canAddPsalm = psalmCount < MAX_PSALMS
 
   /** Communion is only served on the month's first Sunday. */
   const firstSunday = isFirstSundayOfMonth(slot.date)
@@ -337,6 +343,10 @@ export function Build(): JSX.Element {
     to: string,
     replaceAt?: number
   ): Promise<boolean> => {
+    if (replaceAt == null && !canAddPsalm) {
+      setNote(`A service takes up to ${MAX_PSALMS} psalms.`)
+      return false
+    }
     const ch = Math.max(1, Math.min(150, Number(chapter) || 1))
     const [te, en] = await Promise.all([loadBible('telugu'), loadBible('web')])
     const teV = te.byBook['Psalms']?.[ch] ?? []
@@ -360,20 +370,22 @@ export function Build(): JSX.Element {
       setNote('No verses for that reference.')
       return false
     }
-    const ref = `Psalm ${ch}${from && to ? `:${lo}-${hi}` : ''}`
+    // 1 to the last verse typed out by hand is still the whole psalm.
+    const whole = verses.length === teV.length
+    const ref = `Psalm ${ch}${whole ? '' : `:${lo}-${hi}`}`
     if (replaceAt != null) {
       const at = replaceAt
       setPicks((p) =>
         p.map((x, j) =>
           j === at
-            ? { key: x.key, type: 'psalm', chapter: ch, verses, lang: x.type === 'media' ? 'both' : x.lang }
+            ? { key: x.key, type: 'psalm', chapter: ch, verses, whole, lang: x.type === 'media' ? 'both' : x.lang }
             : x
         )
       )
       setNote(`Changed to ${ref}`)
       return true
     }
-    setPicks((p) => [...p, { key: `p-${ch}-${p.length}`, type: 'psalm', chapter: ch, verses, lang }])
+    setPicks((p) => [...p, { key: `p-${ch}-${p.length}`, type: 'psalm', chapter: ch, verses, whole, lang }])
     setNote(`Added ${ref}`)
     return true
   }
@@ -830,7 +842,8 @@ export function Build(): JSX.Element {
     const ch = Math.max(1, Math.min(150, Number(chapter) || 1))
     const [te, en] = await Promise.all([loadBible('telugu'), loadBible('web')])
     const enByVerse = new Map((en.byBook['Psalms']?.[ch] ?? []).map((v) => [v.verse, v.text]))
-    let verses: PsalmVerse[] = (te.byBook['Psalms']?.[ch] ?? []).map((v) => ({
+    const teV = te.byBook['Psalms']?.[ch] ?? []
+    let verses: PsalmVerse[] = teV.map((v) => ({
       verse: v.verse,
       telugu: v.text,
       english: enByVerse.get(v.verse) ?? ''
@@ -848,9 +861,10 @@ export function Build(): JSX.Element {
       setNote('No verses for that reference.')
       return null
     }
-    const items = psalmToItems(ch, verses, lang)
+    const whole = verses.length === teV.length
+    const items = psalmToItems(ch, verses, lang, whole)
     if (!items.length) return null
-    return { items, label: `Psalm ${ch}${from.trim() && to.trim() ? `:${lo}-${hi}` : ''}` }
+    return { items, label: `Psalm ${ch}${whole ? '' : `:${lo}-${hi}`}` }
   }
 
   /**
@@ -1557,9 +1571,9 @@ export function Build(): JSX.Element {
           <button className="btn-app btn-app-quiet flex-1 text-[15px]" onClick={() => openPicker('songs')}>
             <Icon name="plus" size={17} strokeWidth={2.4} /> Add song
           </button>
-          {!hasPsalm && (
+          {canAddPsalm && (
             <button className="btn-app btn-app-quiet flex-1 text-[15px]" onClick={() => openPicker('psalms')}>
-              <Icon name="plus" size={17} strokeWidth={2.4} /> Add psalm
+              <Icon name="plus" size={17} strokeWidth={2.4} /> {psalmCount ? 'Add another psalm' : 'Add psalm'}
             </button>
           )}
         </div>
@@ -1689,7 +1703,7 @@ export function Build(): JSX.Element {
       <ServicePickerSheet
         open={pickerOpen}
         source={pickerSource()}
-        allowPsalms={!hasPsalm}
+        allowPsalms={canAddPsalm}
         onSourceChange={setSource}
         onClose={() => setPickerOpen(false)}
         onPickSong={(m) => void openSong(m)}

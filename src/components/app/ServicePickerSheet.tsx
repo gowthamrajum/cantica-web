@@ -35,7 +35,7 @@ export function ServicePickerSheet({
 }: {
   open: boolean
   source: PickSource
-  /** False once the service already has its psalm — see Build.tsx. */
+  /** False once the service already has its psalms (MAX_PSALMS) — see Build.tsx. */
   allowPsalms: boolean
   onSourceChange: (s: PickSource) => void
   onClose: () => void
@@ -91,7 +91,7 @@ export function ServicePickerSheet({
 
   return (
     <Sheet open={open} title="Add to service" onClose={onClose}>
-      {/* With the psalm already placed there is nothing to switch between, so
+      {/* With the psalms already placed there is nothing to switch between, so
           the control goes rather than sitting there disabled. */}
       {allowPsalms && (
         <div className="px-[var(--gutter)]">

@@ -578,7 +578,9 @@ export interface PsalmVerse {
 export function psalmToItems(
   chapter: number,
   verses: PsalmVerse[] = [],
-  lang: ServiceLang = 'both'
+  lang: ServiceLang = 'both',
+  /** The verses are the entire chapter: reference it as "Psalm 23", not "Psalm 23:1-6". */
+  whole = false
 ): ServiceItem[] {
   const list = (verses ?? []).filter((v) => v && (v.telugu || v.english))
   if (!list.length) return []
@@ -586,7 +588,8 @@ export function psalmToItems(
   const nums = list.map((v) => Number(v.verse)).filter((n) => Number.isFinite(n))
   const lo = nums.length ? Math.min(...nums) : null
   const hi = nums.length ? Math.max(...nums) : null
-  const reference = lo == null ? String(chapter) : lo === hi ? `${chapter}:${lo}` : `${chapter}:${lo}-${hi}`
+  const reference =
+    whole || lo == null ? String(chapter) : lo === hi ? `${chapter}:${lo}` : `${chapter}:${lo}-${hi}`
 
   const heading: ServiceItem = {
     id: uid(),
@@ -666,7 +669,15 @@ export type Pick =
       role?: SongRole
       structure?: SongStructure | null
     }
-  | { key: string; type: 'psalm'; chapter: number; verses: PsalmVerse[]; lang: ServiceLang }
+  | {
+      key: string
+      type: 'psalm'
+      chapter: number
+      verses: PsalmVerse[]
+      lang: ServiceLang
+      /** The verses are the whole chapter, so its heading names the chapter alone. */
+      whole?: boolean
+    }
   | { key: string; type: 'media'; title: string; background: SlideBackground }
 
 /** Build the `cantica-service` envelope from an ordered selection. */
@@ -707,7 +718,7 @@ export function buildService(
       })
     } else {
       // A psalm is a reading, never the offering song.
-      items.push(...psalmToItems(p.chapter, p.verses, p.lang ?? 'both').map((it) => ({ ...it, slot: SLOT_WORSHIP })))
+      items.push(...psalmToItems(p.chapter, p.verses, p.lang ?? 'both', p.whole).map((it) => ({ ...it, slot: SLOT_WORSHIP })))
     }
   }
   if (!isEmptyOutline(outline)) {

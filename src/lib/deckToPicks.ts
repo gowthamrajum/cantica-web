@@ -103,7 +103,14 @@ export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovere
         dropped.push({ title, reason: 'that psalm reference could not be read' })
         continue
       }
-      picks.push({ key: `p-${chapter}-${i}`, type: 'psalm', chapter, verses, lang: langOf(it) })
+      picks.push({
+        key: `p-${chapter}-${i}`,
+        type: 'psalm',
+        chapter,
+        verses,
+        lang: langOf(it),
+        whole: verses.length === teV.length
+      })
       continue
     }
 

@@ -212,7 +212,14 @@ export async function fromBuilderState(
         skipped++
         continue
       }
-      picks.push({ key: `p-${p.chapter}-${i}`, type: 'psalm', chapter: p.chapter, verses, lang: p.lang })
+      picks.push({
+        key: `p-${p.chapter}-${i}`,
+        type: 'psalm',
+        chapter: p.chapter,
+        verses,
+        lang: p.lang,
+        whole: verses.length === teV.length
+      })
     }
   }
 
