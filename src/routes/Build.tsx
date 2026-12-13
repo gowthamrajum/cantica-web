@@ -81,9 +81,6 @@ import {
  * offering" on a chip this size wraps or truncates to something worse than
  * either half.
  */
-/** How many psalms one responsive reading may carry — e.g. Psalm 1 and Psalm 2, chosen together. */
-const MAX_PSALMS = 2
-
 const ROLE_CHIP: Record<string, string> = {
   general: 'General',
   offering: 'Offering',
@@ -310,14 +307,13 @@ export function Build(): JSX.Element {
     setPicks((p) => p.map((x, j) => (j === i && x.type === 'song' ? { ...x, role } : x)))
 
   /**
-   * A service takes one responsive reading — of up to MAX_PSALMS psalms, all
+   * A service takes one responsive reading — of as many psalms as wanted, all
    * chosen together in the psalm sheet. Once it is placed the way to add another
    * is withdrawn; a psalm is added to the reading by opening it (the gear) and
    * adding a row there. Each psalm stays its own pick, so either can be changed,
    * reordered or removed.
    */
-  const psalmCount = picks.filter((p) => p.type === 'psalm').length
-  const hasPsalm = psalmCount > 0
+  const hasPsalm = picks.some((p) => p.type === 'psalm')
 
   /** Communion is only served on the month's first Sunday. */
   const firstSunday = isFirstSundayOfMonth(slot.date)
@@ -384,12 +380,7 @@ export function Build(): JSX.Element {
    * landed, so the sheet knows whether to close.
    */
   const addPsalms = async (refs: PsalmRef[], replaceAt?: number): Promise<boolean> => {
-    const others = replaceAt == null ? psalmCount : psalmCount - 1
     if (!refs.length) return false
-    if (others + refs.length > MAX_PSALMS) {
-      setNote(`A reading takes up to ${MAX_PSALMS} psalms.`)
-      return false
-    }
     const old = replaceAt != null ? picks[replaceAt] : undefined
     const language = old && old.type !== 'media' ? old.lang : lang
     const resolved = await resolvePsalms(refs, language)
@@ -1216,7 +1207,7 @@ export function Build(): JSX.Element {
         <Sheet open={addKind === 'psalm'} title="Add a responsive reading" onClose={() => setAddKind(null)}>
           <PsalmFields
             submitVerb="Add"
-            max={MAX_PSALMS}
+            max={Infinity}
             onSubmit={async (refs) => {
               const built = await psalmItemsFor(refs)
               if (!built) return false
@@ -1682,8 +1673,8 @@ export function Build(): JSX.Element {
             key={`${editingPsalm.at}-${editingPsalm.chapter}`}
             initial={editingPsalm}
             submitVerb="Save"
-            // This psalm plus room for whatever the reading has left.
-            max={MAX_PSALMS - psalmCount + 1}
+            // Opening one psalm can also grow the reading by more.
+            max={Infinity}
             onSubmit={async (refs) => {
               const ok = await addPsalms(refs, editingPsalm.at)
               if (ok) setEditingPsalm(null)
@@ -1697,7 +1688,7 @@ export function Build(): JSX.Element {
         open={pickerOpen}
         source={pickerSource()}
         allowPsalms={!hasPsalm}
-        maxPsalms={MAX_PSALMS}
+        maxPsalms={Infinity}
         onSourceChange={setSource}
         onClose={() => setPickerOpen(false)}
         onPickSong={(m) => void openSong(m)}

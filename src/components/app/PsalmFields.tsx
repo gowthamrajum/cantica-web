@@ -36,7 +36,8 @@ export function PsalmFields({
   initial?: { chapter: number; from?: number; to?: number }
   /** 'Add' when it is landing, 'Save' when an existing one is being changed. */
   submitVerb: string
-  /** How many psalms may be entered; above 1 the sheet offers "Add another psalm". */
+  /** How many psalms may be entered (Infinity for no limit); above 1 the sheet
+   *  offers "Add another psalm". */
   max?: number
   /** Resolves true when it was accepted, so the caller can close. Each ref's
    *  from/to are either both blank (the whole psalm) or both filled. */
