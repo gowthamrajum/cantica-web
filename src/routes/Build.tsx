@@ -19,6 +19,7 @@ import { ConfirmSheet } from '../components/app/ConfirmSheet'
 import { Sheet } from '../components/app/Sheet'
 import { ListGroup, ListRow } from '../components/app/List'
 import { PsalmFields, type PsalmRef } from '../components/app/PsalmFields'
+import { psalmLabel, rangeOf, resolvePsalmPart } from '../lib/psalms'
 import { Collapsible } from '../components/app/Collapsible'
 import { useDisclosure } from '../components/app/useDisclosure'
 import { useRowDrag } from '../components/app/useRowDrag'
@@ -56,7 +57,7 @@ import {
   roleAlsoGeneral,
   songToItem,
   type Pick,
-  type PsalmVerse,
+  type PsalmPart,
   type ServiceEnvelope,
   type ServiceItem,
   type ServiceLang,
@@ -280,7 +281,7 @@ export function Build(): JSX.Element {
 
   /** A psalm being changed: which pick, and the reference to seed the sheet. */
   const [editingPsalm, setEditingPsalm] = useState<
-    { at: number; chapter: number; from?: number; to?: number } | null
+    { at: number; psalms: { chapter: number; from?: number; to?: number }[] } | null
   >(null)
 
   /** Reopen a picked item for editing — its arrangement, or its reference. */
@@ -292,15 +293,10 @@ export function Build(): JSX.Element {
       setPending(p.song)
       return
     }
-    // The pick keeps resolved verses, not the range that produced them; the
-    // ends of the list are that range.
+    // The pick keeps resolved verses, not the ranges that produced them; the
+    // ends of each psalm's list are its range.
     if (p.type === 'media') return
-    setEditingPsalm({
-      at: i,
-      chapter: p.chapter,
-      from: p.verses[0]?.verse,
-      to: p.verses[p.verses.length - 1]?.verse
-    })
+    setEditingPsalm({ at: i, psalms: p.psalms.map(rangeOf) })
   }
 
   const setRoleAt = (i: number, role: Role): void =>
@@ -334,50 +330,37 @@ export function Build(): JSX.Element {
 
   // ----- psalms -----
   /**
-   * Psalm references → picks, or null (with the reason on the note) when any of
-   * them names nothing. All or nothing: a reading that half-lands is a surprise.
+   * Psalm references → one reading (a single pick), or null with the reason on
+   * the note when any of them names nothing. All or nothing: a reading that
+   * half-lands is a surprise.
    */
   const resolvePsalms = async (
     refs: PsalmRef[],
     language: ServiceLang
-  ): Promise<{ picks: (Pick & { type: 'psalm' })[]; label: string } | null> => {
+  ): Promise<{ pick: Pick & { type: 'psalm' }; label: string } | null> => {
     const [te, en] = await Promise.all([loadBible('telugu'), loadBible('web')])
-    const out: (Pick & { type: 'psalm' })[] = []
-    const shorts: string[] = []
-    for (const [n, r] of refs.entries()) {
+    const parts: PsalmPart[] = []
+    for (const r of refs) {
       const ch = Math.max(1, Math.min(150, Number(r.chapter) || 1))
-      const teV = te.byBook['Psalms']?.[ch] ?? []
-      const enByVerse = new Map((en.byBook['Psalms']?.[ch] ?? []).map((v) => [v.verse, v.text]))
-      let verses: PsalmVerse[] = teV.map((v) => ({
-        verse: v.verse,
-        telugu: v.text,
-        english: enByVerse.get(v.verse) ?? ''
-      }))
-      const lo = Number(r.from)
-      const hi = Number(r.to)
-      if (r.from.trim() && r.to.trim()) {
-        if (lo > hi) {
-          setNote('First verse must not be after the last.')
-          return null
-        }
-        verses = verses.filter((v) => v.verse >= lo && v.verse <= hi)
-      }
-      if (!verses.length) {
-        setNote(`No verses for Psalm ${ch}${r.from.trim() ? `:${lo}-${hi}` : ''}.`)
+      const ranged = !!(r.from.trim() && r.to.trim())
+      const part = resolvePsalmPart(te, en, ch, ranged ? Number(r.from) : null, ranged ? Number(r.to) : null)
+      if (!part) {
+        setNote(`No verses for Psalm ${ch}${ranged ? `:${r.from}-${r.to}` : ''}.`)
         return null
       }
-      // 1 to the last verse typed out by hand is still the whole psalm.
-      const whole = verses.length === teV.length
-      shorts.push(whole ? `${ch}` : `${ch}:${lo}-${hi}`)
-      out.push({ key: `p-${ch}-${Date.now().toString(36)}-${n}`, type: 'psalm', chapter: ch, verses, whole, lang: language })
+      parts.push(part)
     }
-    return out.length ? { picks: out, label: `Psalm ${shorts.join(', ')}` } : null
+    if (!parts.length) return null
+    return {
+      pick: { key: `p-${parts[0].chapter}-${Date.now().toString(36)}`, type: 'psalm', psalms: parts, lang: language },
+      label: psalmLabel(parts)
+    }
   }
 
   /**
-   * Add a reading — or, with replaceAt, put these psalms where that one psalm
-   * was (the edit sheet, which can also grow it by a psalm). Returns whether it
-   * landed, so the sheet knows whether to close.
+   * Add a reading — or, with replaceAt, change the one there (the edit sheet,
+   * which can also add or drop psalms in it). Returns whether it landed, so the
+   * sheet knows whether to close.
    */
   const addPsalms = async (refs: PsalmRef[], replaceAt?: number): Promise<boolean> => {
     if (!refs.length) return false
@@ -387,12 +370,11 @@ export function Build(): JSX.Element {
     if (!resolved) return false
     if (replaceAt != null) {
       const at = replaceAt
-      setPicks((p) => [...p.slice(0, at), ...resolved.picks, ...p.slice(at + 1)])
+      setPicks((p) => p.map((x, j) => (j === at ? { ...resolved.pick, key: x.key } : x)))
       setNote(`Changed to ${resolved.label}`)
       return true
     }
-    // Together, at the end — one run of psalms, so they share one heading.
-    setPicks((p) => [...p, ...resolved.picks])
+    setPicks((p) => [...p, resolved.pick])
     setNote(`Added ${resolved.label}`)
     return true
   }
@@ -449,7 +431,7 @@ export function Build(): JSX.Element {
   const committed = picks.length > 0 && savedId !== null && !dirty
   const slides = countSlides(envelope)
   const labelOf = (p: Pick): string =>
-    p.type === 'song' ? p.song.song_name : p.type === 'media' ? p.title : `Psalm ${p.chapter}`
+    p.type === 'song' ? p.song.song_name : p.type === 'media' ? p.title : psalmLabel(p.psalms)
 
   /**
    * Share the service as ONE file: a PDF to read from, one item per page, with
@@ -844,7 +826,7 @@ export function Build(): JSX.Element {
   const psalmItemsFor = async (refs: PsalmRef[]): Promise<{ items: ServiceItem[]; label: string } | null> => {
     const resolved = await resolvePsalms(refs, lang)
     if (!resolved) return null
-    const items = psalmsToItems(resolved.picks)
+    const items = psalmsToItems(resolved.pick.psalms, lang)
     return items.length ? { items, label: resolved.label } : null
   }
 
@@ -1664,14 +1646,14 @@ export function Build(): JSX.Element {
 
       <Sheet
         open={editingPsalm !== null}
-        title="Change the psalm"
+        title="Change the reading"
         onClose={() => setEditingPsalm(null)}
       >
         {editingPsalm && (
           <PsalmFields
-            // Re-seed whenever a different psalm is opened.
-            key={`${editingPsalm.at}-${editingPsalm.chapter}`}
-            initial={editingPsalm}
+            // Re-seed whenever a different reading is opened.
+            key={`${editingPsalm.at}-${editingPsalm.psalms.map((x) => x.chapter).join(',')}`}
+            initial={editingPsalm.psalms}
             submitVerb="Save"
             // Opening one psalm can also grow the reading by more.
             max={Infinity}

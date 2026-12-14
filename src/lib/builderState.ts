@@ -1,7 +1,8 @@
 import { getSong } from './songs'
 import { loadBible } from './bible'
 import { usableLinks, type ServiceLink } from './links'
-import type { Pick, PsalmVerse, ServiceLang, SlideBackground, SongRole, SongStructure } from './buildService'
+import type { Pick, PsalmPart, ServiceLang, SlideBackground, SongRole, SongStructure } from './buildService'
+import { rangeOf, resolvePsalmPart } from './psalms'
 import { isEmptyOutline, readOutlineValue, type Outline } from './outline'
 
 /**
@@ -47,12 +48,22 @@ export type SavedPick =
     }
   | {
       type: 'psalm'
-      chapter: number
-      /** inclusive verse range; omitted means the whole psalm */
+      /** The psalms of one responsive reading, in order. Each range is
+       *  inclusive; omitted means the whole psalm. */
+      psalms?: SavedPsalm[]
+      /** Legacy (one psalm per pick), read but never written. Consecutive
+       *  legacy psalm picks are read back as one reading. */
+      chapter?: number
       from?: number
       to?: number
       lang: ServiceLang
     }
+
+export interface SavedPsalm {
+  chapter: number
+  from?: number
+  to?: number
+}
 
 export interface BuilderState {
   version: number
@@ -96,11 +107,9 @@ export function toBuilderState(
         ? { type: 'media', title: p.title, background: p.background }
         : {
             type: 'psalm',
-            chapter: p.chapter,
             // The Pick keeps resolved verses, not the range that produced them —
-            // the ends of the list are that range.
-            from: p.verses[0]?.verse,
-            to: p.verses[p.verses.length - 1]?.verse,
+            // the ends of each list are that range.
+            psalms: p.psalms.map(rangeOf),
             lang: p.lang
           }
     )
@@ -198,28 +207,23 @@ export async function fromBuilderState(
       // operator can see and replace than a silently shorter service.
       picks.push({ key: `m-${i}`, type: 'media', title: p.title, background: p.background })
     } else {
-      const teV = te?.byBook['Psalms']?.[p.chapter] ?? []
-      const enByVerse = new Map((en?.byBook['Psalms']?.[p.chapter] ?? []).map((v) => [v.verse, v.text]))
-      let verses: PsalmVerse[] = teV.map((v) => ({
-        verse: v.verse,
-        telugu: v.text,
-        english: enByVerse.get(v.verse) ?? ''
-      }))
-      if (p.from != null && p.to != null) {
-        verses = verses.filter((v) => v.verse >= p.from! && v.verse <= p.to!)
+      const saved: SavedPsalm[] = p.psalms ?? (p.chapter != null ? [{ chapter: p.chapter, from: p.from, to: p.to }] : [])
+      const parts: PsalmPart[] = []
+      for (const r of saved) {
+        const part = resolvePsalmPart(te, en, r.chapter, r.from, r.to)
+        if (part) parts.push(part)
+        else skipped++
       }
-      if (!verses.length) {
-        skipped++
+      if (!parts.length) continue
+      // A service saved while each psalm was its own pick: psalms saved side by
+      // side were read as one reading then too, so they come back as one.
+      const prev = picks[picks.length - 1]
+      const legacy = !p.psalms && state.picks[i - 1]?.type === 'psalm' && !(state.picks[i - 1] as { psalms?: unknown }).psalms
+      if (legacy && prev?.type === 'psalm') {
+        picks[picks.length - 1] = { ...prev, psalms: [...prev.psalms, ...parts] }
         continue
       }
-      picks.push({
-        key: `p-${p.chapter}-${i}`,
-        type: 'psalm',
-        chapter: p.chapter,
-        verses,
-        lang: p.lang,
-        whole: verses.length === teV.length
-      })
+      picks.push({ key: `p-${parts[0].chapter}-${i}`, type: 'psalm', psalms: parts, lang: p.lang })
     }
   }
 

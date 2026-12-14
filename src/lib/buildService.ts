@@ -12,6 +12,7 @@
 import type { Song } from './songs'
 import { usableLinks, type ServiceLink } from './links'
 import { OUTLINE_ITEM_TITLE, isEmptyOutline, outlineSlides, type Outline } from './outline'
+import { psalmRef } from './psalms'
 
 export type ServiceLang = 'both' | 'telugu' | 'english'
 
@@ -570,10 +571,10 @@ export interface PsalmVerse {
   english: string
 }
 
-export interface PsalmReading {
+/** One psalm of a reading: its chapter and the verses read from it. */
+export interface PsalmPart {
   chapter: number
   verses: PsalmVerse[]
-  lang?: ServiceLang
   /** The verses are the entire chapter: reference it as "Psalm 23", not "Psalm 23:1-6". */
   whole?: boolean
 }
@@ -589,41 +590,34 @@ export function psalmToItems(
   lang: ServiceLang = 'both',
   whole = false
 ): ServiceItem[] {
-  return psalmsToItems([{ chapter, verses, lang, whole }])
+  return psalmsToItems([{ chapter, verses, whole }], lang)
 }
 
 /**
- * Psalms read one after another (Psalm 1 then Psalm 2) are ONE responsive
- * reading: a single heading naming every chapter — "Psalm 1, 2" — followed by
- * each psalm's verses as its own item. The verse items keep their own titles
- * ("Psalm 1", "Psalm 2"), which is what deckToPicks reads them back from.
+ * A reading of one or more psalms is ONE section: a single Responsive Reading
+ * heading naming every chapter — "Psalm 23, 24" — and a single item holding all
+ * their verses in order, titled the same way (which is what deckToPicks reads
+ * it back from). Each slide is still captioned with its own verse, so the
+ * screen always says which psalm is up.
  */
-export function psalmsToItems(readings: PsalmReading[]): ServiceItem[] {
-  const parts: { reference: string; item: ServiceItem }[] = []
-  for (const r of readings) {
-    const lang = r.lang ?? 'both'
-    const list = (r.verses ?? []).filter((v) => v && (v.telugu || v.english))
-    const nums = list.map((v) => Number(v.verse)).filter((n) => Number.isFinite(n))
-    const lo = nums.length ? Math.min(...nums) : null
-    const hi = nums.length ? Math.max(...nums) : null
-    const reference =
-      r.whole || lo == null ? String(r.chapter) : lo === hi ? `${r.chapter}:${lo}` : `${r.chapter}:${lo}-${hi}`
-
-    const slides: ServiceSlide[] = list
+export function psalmsToItems(parts: PsalmPart[], lang: ServiceLang = 'both'): ServiceItem[] {
+  const kept: { part: PsalmPart; slides: ServiceSlide[] }[] = []
+  for (const part of parts) {
+    const slides: ServiceSlide[] = (part.verses ?? [])
+      .filter((v) => v && (v.telugu || v.english))
       .map((v) => {
-        const ref = `Psalm ${r.chapter}:${v.verse}`
+        const ref = `Psalm ${part.chapter}:${v.verse}`
         const te = String(v.telugu ?? '').trim()
         const en = String(v.english ?? '').trim()
         const lines = (lang === 'telugu' ? [te] : lang === 'english' ? [en] : [te, en]).filter(Boolean)
         return { id: uid(), kind: 'scripture' as const, label: ref, lines, caption: ref }
       })
-      .filter((s) => s.lines.length > 0)
-    if (!slides.length) continue
-    parts.push({ reference, item: { id: uid(), title: `Psalm ${reference}`, kind: 'scripture', slides } })
+      .filter((sl) => sl.lines.length > 0)
+    if (slides.length) kept.push({ part, slides })
   }
-  if (!parts.length) return []
+  if (!kept.length) return []
 
-  const reference = parts.map((x) => x.reference).join(', ')
+  const reference = kept.map((k) => psalmRef(k.part)).join(', ')
   const heading: ServiceItem = {
     id: uid(),
     title: RESPONSIVE_READING,
@@ -637,7 +631,7 @@ export function psalmsToItems(readings: PsalmReading[]): ServiceItem[] {
       }
     ]
   }
-  return [heading, ...parts.map((x) => x.item)]
+  return [heading, { id: uid(), title: `Psalm ${reference}`, kind: 'scripture', slides: kept.flatMap((k) => k.slides) }]
 }
 
 /** The title of a responsive reading's heading item. */
@@ -696,11 +690,9 @@ export type Pick =
   | {
       key: string
       type: 'psalm'
-      chapter: number
-      verses: PsalmVerse[]
+      /** The psalms of this one reading, in the order they are read. */
+      psalms: PsalmPart[]
       lang: ServiceLang
-      /** The verses are the whole chapter, so its heading names the chapter alone. */
-      whole?: boolean
     }
   | { key: string; type: 'media'; title: string; background: SlideBackground }
 
@@ -712,9 +704,7 @@ export function buildService(
   outline: Outline | null = null
 ): ServiceEnvelope {
   const items: ServiceItem[] = []
-  /** Psalms seen in a row, waiting for the run to end so they share a heading. */
-  let run: PsalmReading[] = []
-  for (const [at, p] of picks.entries()) {
+  for (const p of picks) {
     if (p.type === 'song') {
       // A '+general' role emits the song twice — once into the worship set,
       // once into its slot. songToItem is called per copy so each carries its
@@ -743,13 +733,8 @@ export function buildService(
         slot: SLOT_MEDIA
       })
     } else {
-      // Consecutive psalms are one responsive reading under one heading; the
-      // run is gathered here and emitted when it ends (or at the end of picks).
-      run.push(p)
-      if (picks[at + 1]?.type === 'psalm') continue
       // A psalm is a reading, never the offering song.
-      items.push(...psalmsToItems(run).map((it) => ({ ...it, slot: SLOT_WORSHIP })))
-      run = []
+      items.push(...psalmsToItems(p.psalms, p.lang ?? 'both').map((it) => ({ ...it, slot: SLOT_WORSHIP })))
     }
   }
   if (!isEmptyOutline(outline)) {

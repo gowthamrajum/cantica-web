@@ -33,7 +33,8 @@ export function PsalmFields({
   max = 1,
   onSubmit
 }: {
-  initial?: { chapter: number; from?: number; to?: number }
+  /** The psalms already in the reading, when one is being changed. */
+  initial?: { chapter: number; from?: number; to?: number }[]
   /** 'Add' when it is landing, 'Save' when an existing one is being changed. */
   submitVerb: string
   /** How many psalms may be entered (Infinity for no limit); above 1 the sheet
@@ -43,13 +44,15 @@ export function PsalmFields({
    *  from/to are either both blank (the whole psalm) or both filled. */
   onSubmit: (refs: PsalmRef[]) => Promise<boolean>
 }): JSX.Element {
-  const [rows, setRows] = useState<Row[]>([
-    {
-      chapter: String(initial?.chapter ?? 23),
-      from: initial?.from != null ? String(initial.from) : '',
-      to: initial?.to != null ? String(initial.to) : ''
-    }
-  ])
+  const [rows, setRows] = useState<Row[]>(() =>
+    initial?.length
+      ? initial.map((x) => ({
+          chapter: String(x.chapter),
+          from: x.from != null ? String(x.from) : '',
+          to: x.to != null ? String(x.to) : ''
+        }))
+      : [{ chapter: '23', from: '', to: '' }]
+  )
   const [busy, setBusy] = useState(false)
   /** chapter number -> how many verses it has */
   const [verseCounts, setVerseCounts] = useState<Record<number, number> | null>(null)
@@ -228,7 +231,7 @@ export function PsalmFields({
       </button>
       <p className="pb-2 pt-3 text-[13px] leading-relaxed text-ink-muted">
         {many
-          ? 'They land as one responsive reading under a single heading, Telugu and English together.'
+          ? 'They land as one responsive reading — one heading, one section — Telugu and English together.'
           : 'It lands as a responsive reading, Telugu and English together.'}
       </p>
     </div>

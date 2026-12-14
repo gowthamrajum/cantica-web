@@ -82,8 +82,8 @@ const blocksOf = (item: ServiceItem): string[][] =>
  * Group items into pages.
  *
  * A psalm arrives as TWO items — a "Responsive Reading" heading and the verses
- * (psalms read back to back share one heading; the second psalm's verses then
- * get their own page)
+ * (several psalms read together are still two items: one heading, and one
+ * item holding all their verses)
  * — because that is the pair Cantica presents. On paper a heading alone on its
  * own sheet is just a wasted page, so it folds into the verses' page as a
  * lead-in. The pairing is identified structurally (a single-slide scripture

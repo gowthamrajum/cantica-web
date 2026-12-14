@@ -1,6 +1,7 @@
 import { listSongs, getSong } from './songs'
 import { loadBible } from './bible'
-import type { Pick, PsalmVerse, ServiceEnvelope, ServiceItem, ServiceLang } from './buildService'
+import type { Pick, PsalmPart, ServiceEnvelope, ServiceItem, ServiceLang } from './buildService'
+import { resolvePsalmPart } from './psalms'
 
 /**
  * Recover editable picks from a finished deck.
@@ -40,8 +41,23 @@ const norm = (s: string): string =>
     .replace(/[^\p{L}\p{N}\p{M}]+/gu, ' ')
     .trim()
 
-/** "Psalm 23:1-6", "Psalm 23" — the titles psalmToItems writes. */
-const PSALM = /^psalm\s+(\d{1,3})(?:\s*[:.]\s*(\d{1,3})\s*[-–—]\s*(\d{1,3}))?/i
+/** "Psalm 23", "Psalm 23:1-6", "Psalm 23:1-3, 24" — the titles psalmsToItems writes. */
+const PSALM = /^psalm\s+\d{1,3}/i
+/** One reference of that list: 23, 23:4 or 23:1-6. */
+const PSALM_REF = /^(\d{1,3})(?:\s*[:.]\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?)?$/
+
+/** A psalm item's title → the chapter and range of each psalm it reads, or null. */
+function psalmRefs(title: string): { chapter: number; from?: number; to?: number }[] | null {
+  if (!PSALM.test(title)) return null
+  const out: { chapter: number; from?: number; to?: number }[] = []
+  for (const piece of title.replace(/^psalm\s+/i, '').split(',')) {
+    const m = PSALM_REF.exec(piece.trim())
+    if (!m) return null
+    const from = m[2] ? Number(m[2]) : undefined
+    out.push({ chapter: Number(m[1]), from, to: m[3] ? Number(m[3]) : from })
+  }
+  return out.length ? out : null
+}
 
 /** Which languages an item's slides are actually in. */
 function langOf(item: ServiceItem): ServiceLang {
@@ -86,31 +102,23 @@ export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovere
       continue
     }
 
-    const psalm = PSALM.exec(title)
-    if (psalm) {
-      const chapter = Number(psalm[1])
-      const teV = te?.byBook['Psalms']?.[chapter] ?? []
-      const enByVerse = new Map((en?.byBook['Psalms']?.[chapter] ?? []).map((v) => [v.verse, v.text]))
-      let verses: PsalmVerse[] = teV.map((v) => ({
-        verse: v.verse,
-        telugu: v.text,
-        english: enByVerse.get(v.verse) ?? ''
-      }))
-      const from = psalm[2] ? Number(psalm[2]) : null
-      const to = psalm[3] ? Number(psalm[3]) : null
-      if (from != null && to != null) verses = verses.filter((v) => v.verse >= from && v.verse <= to)
-      if (!verses.length) {
-        dropped.push({ title, reason: 'that psalm reference could not be read' })
+    const refs = psalmRefs(title)
+    if (refs) {
+      const parts: PsalmPart[] = []
+      for (const r of refs) {
+        const part = resolvePsalmPart(te, en, r.chapter, r.from, r.to)
+        if (part) parts.push(part)
+        else dropped.push({ title: `Psalm ${r.chapter}`, reason: 'that psalm reference could not be read' })
+      }
+      if (!parts.length) continue
+      // A deck built while each psalm was its own item writes them side by
+      // side under one heading; they were one reading, so they come back as one.
+      const prev = picks[picks.length - 1]
+      if (prev?.type === 'psalm' && psalmRefs(String(items[i - 1]?.title ?? '').trim())) {
+        picks[picks.length - 1] = { ...prev, psalms: [...prev.psalms, ...parts] }
         continue
       }
-      picks.push({
-        key: `p-${chapter}-${i}`,
-        type: 'psalm',
-        chapter,
-        verses,
-        lang: langOf(it),
-        whole: verses.length === teV.length
-      })
+      picks.push({ key: `p-${parts[0].chapter}-${i}`, type: 'psalm', psalms: parts, lang: langOf(it) })
       continue
     }
 
