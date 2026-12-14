@@ -580,8 +580,8 @@ export interface PsalmPart {
 }
 
 /**
- * A psalm becomes the same two items Cantica's own add-psalm makes: a Responsive
- * Reading heading, then one scripture slide per verse captioned with its
+ * A psalm becomes the same item Cantica's own add-psalm makes: a Responsive
+ * Reading card, then one scripture slide per verse captioned with its
  * reference. Mirrors responsiveReadingHeading + bilingualScriptureSlides.
  */
 export function psalmToItems(
@@ -594,11 +594,11 @@ export function psalmToItems(
 }
 
 /**
- * A reading of one or more psalms is ONE section: a single Responsive Reading
- * heading naming every chapter — "Psalm 23, 24" — and a single item holding all
- * their verses in order, titled the same way (which is what deckToPicks reads
- * it back from). Each slide is still captioned with its own verse, so the
- * screen always says which psalm is up.
+ * A reading of one or more psalms is ONE item — one row in the presenter: a
+ * Responsive Reading card naming every chapter, then all their verses in
+ * order. It is titled "Psalm 23, 24" (which is what deckToPicks reads it back
+ * from). Each verse slide is still captioned with its own verse, so the screen
+ * always says which psalm is up.
  */
 export function psalmsToItems(parts: PsalmPart[], lang: ServiceLang = 'both'): ServiceItem[] {
   const kept: { part: PsalmPart; slides: ServiceSlide[] }[] = []
@@ -618,23 +618,17 @@ export function psalmsToItems(parts: PsalmPart[], lang: ServiceLang = 'both'): S
   if (!kept.length) return []
 
   const reference = kept.map((k) => psalmRef(k.part)).join(', ')
-  const heading: ServiceItem = {
+  const heading: ServiceSlide = {
     id: uid(),
-    title: RESPONSIVE_READING,
-    kind: 'scripture',
-    slides: [
-      {
-        id: uid(),
-        kind: 'text',
-        label: RESPONSIVE_READING,
-        lines: ['ఉత్తర ప్రత్యుత్తర వాక్య పఠనం', RESPONSIVE_READING, `కీర్తనలు ${reference}`, `Psalm ${reference}`]
-      }
-    ]
+    kind: 'text',
+    label: RESPONSIVE_READING,
+    lines: ['ఉత్తర ప్రత్యుత్తర వాక్య పఠనం', RESPONSIVE_READING, `కీర్తనలు ${reference}`, `Psalm ${reference}`]
   }
-  return [heading, { id: uid(), title: `Psalm ${reference}`, kind: 'scripture', slides: kept.flatMap((k) => k.slides) }]
+  return [{ id: uid(), title: `Psalm ${reference}`, kind: 'scripture', slides: [heading, ...kept.flatMap((k) => k.slides)] }]
 }
 
-/** The title of a responsive reading's heading item. */
+/** The label of a reading's opening card — and, in services saved before the
+ *  reading was one item, the title of the separate heading item. */
 export const RESPONSIVE_READING = 'Responsive Reading'
 
 /** Cantica's DEFAULT_THEME / DEFAULT_BACKGROUND (mirror of shared/types.ts). */

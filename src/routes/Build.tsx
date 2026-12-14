@@ -819,8 +819,8 @@ export function Build(): JSX.Element {
   }
 
   /**
-   * Psalm references → the items Cantica presents them as: one Responsive
-   * Reading heading, then each psalm's verses. Returns null when a reference
+   * Psalm references → the item Cantica presents them as: a Responsive
+   * Reading card, then every psalm's verses. Returns null when a reference
    * names nothing, so the sheet can stay open and say so.
    */
   const psalmItemsFor = async (refs: PsalmRef[]): Promise<{ items: ServiceItem[]; label: string } | null> => {

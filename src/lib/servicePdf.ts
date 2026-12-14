@@ -81,14 +81,11 @@ const blocksOf = (item: ServiceItem): string[][] =>
 /**
  * Group items into pages.
  *
- * A psalm arrives as TWO items — a "Responsive Reading" heading and the verses
- * (several psalms read together are still two items: one heading, and one
- * item holding all their verses)
- * — because that is the pair Cantica presents. On paper a heading alone on its
- * own sheet is just a wasted page, so it folds into the verses' page as a
- * lead-in. The pairing is identified structurally (a single-slide scripture
- * item immediately followed by another scripture item), which is exactly what
- * psalmToItems emits and is not a shape a song produces.
+ * A reading opens with a "Responsive Reading" card. On paper that card is a
+ * lead-in over the verses rather than a block of its own. It is the first
+ * slide of the reading's item; services saved before the reading was one item
+ * have it as a separate one-slide item just ahead of the verses, and that
+ * folds into the verses' page the same way.
  */
 function toPages(items: ServiceItem[]): PdfPage[] {
   const pages: PdfPage[] = []
@@ -103,6 +100,16 @@ function toPages(items: ServiceItem[]): PdfPage[] {
       next?.kind === 'scripture' &&
       (it.slides?.length ?? 0) === 1 &&
       it.title === RESPONSIVE_READING
+    const card = it.slides?.[0]
+    if (it.kind === 'scripture' && card?.label === RESPONSIVE_READING && (it.slides?.length ?? 0) > 1) {
+      pages.push({
+        title: it.title,
+        kicker: (card.lines ?? []).filter((l) => l && l.trim()).slice(0, 2),
+        blocks: blocksOf({ ...it, slides: it.slides.slice(1) }),
+        slot: it.slot
+      })
+      continue
+    }
     if (isHeading) {
       pages.push({
         title: next.title,

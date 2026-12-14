@@ -1,6 +1,6 @@
 import { listSongs, getSong } from './songs'
 import { loadBible } from './bible'
-import type { Pick, PsalmPart, ServiceEnvelope, ServiceItem, ServiceLang } from './buildService'
+import { RESPONSIVE_READING, type Pick, type PsalmPart, type ServiceEnvelope, type ServiceItem, type ServiceLang } from './buildService'
 import { resolvePsalmPart } from './psalms'
 
 /**
@@ -64,6 +64,8 @@ function langOf(item: ServiceItem): ServiceLang {
   let te = false
   let en = false
   for (const s of item.slides ?? []) {
+    // A reading's opening card is always in both languages, whatever the verses are.
+    if (s.label === RESPONSIVE_READING) continue
     for (const l of s.lines ?? []) {
       if (!l || !l.trim()) continue
       if (TELUGU.test(l)) te = true
