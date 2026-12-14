@@ -670,6 +670,24 @@ function OperatorMirror({
     else await run('goto', i)
   }, [state, run])
 
+  /**
+   * The sermon outline, pinned at the top of the history: once an outline is in
+   * the sermon it is part of what this phone goes back to, so it is listed with
+   * the verses — and it is not a verse put up today, so Clear never takes it.
+   * One tap per outline slide. An older presenter sends only `outline` (the
+   * slide to return to); that is offered as a single "Outline".
+   */
+  const pinnedOutline = (() => {
+    const order = state?.order ?? []
+    const has = (o: (typeof order)[number]): boolean => !!o.outlines?.length || typeof o.outline === 'number'
+    const item = sermonIndex >= 0 && has(order[sermonIndex]) ? sermonIndex : order.findIndex(has)
+    if (item < 0) return null
+    const o = order[item]
+    const slides = o.outlines?.length ? o.outlines : [o.outline as number]
+    const at = o.live && typeof o.nth === 'number' ? o.nth - 1 : -1
+    return { item, slides, title: (o.outlineTitle ?? '').trim(), at }
+  })()
+
   /** The section after the sermon, over the rest of them. */
   const jumpToNextSection = useCallback(async (): Promise<void> => {
     const order = state?.order ?? []
@@ -1002,6 +1020,35 @@ function OperatorMirror({
                 )}
               </div>
               <div className="op2-hist-list">
+                {pinnedOutline && (
+                  <section className="op2-hist-book op2-hist-outline" aria-label="Sermon outline">
+                    <header className="op2-hist-bookhead">
+                      <Icon name="text" size={15} />
+                      <div className="op2-hist-bookname-wrap">
+                        <span className="op2-hist-bookname">Sermon outline</span>
+                        {pinnedOutline.title && <span className="op2-hist-bookkey">{pinnedOutline.title}</span>}
+                      </div>
+                    </header>
+                    <div className="op2-hist-refs op2-hist-outline-refs">
+                      {pinnedOutline.slides.map((pos, k) => {
+                        const up = pos === pinnedOutline.at
+                        const name = pinnedOutline.slides.length > 1 ? `Slide ${k + 1}` : 'Outline'
+                        return (
+                          <button
+                            key={pos}
+                            className={`op2-hist-ref${up ? ' is-up' : ''}`}
+                            disabled={!onSermon}
+                            aria-label={`Put the outline${pinnedOutline.slides.length > 1 ? `, slide ${k + 1},` : ''} on screen`}
+                            onClick={() => void run('goto', { item: pinnedOutline.item, slide: pos })}
+                          >
+                            {up && <span className="op2-hist-live" aria-hidden="true" />}
+                            {name}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </section>
+                )}
                 {books.map((g) => (
                   <section key={g.book} className="op2-hist-book">
                     <header className="op2-hist-bookhead">

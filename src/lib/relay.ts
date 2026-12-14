@@ -59,6 +59,11 @@ export interface OrderItem {
   /** 0-based position of the item's sermon outline, when it has one — what
    *  "Back to outline" goes to. */
   outline?: number
+  /** 0-based positions of every outline slide in the item (a split outline is
+   *  several). Absent from presenters older than 0.2.67 — fall back to `outline`. */
+  outlines?: number[]
+  /** The outline's header (its slides' caption); '' when untitled. */
+  outlineTitle?: string
 }
 export interface LiveState {
   slide?: Slide | null

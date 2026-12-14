@@ -1686,6 +1686,11 @@ html.channel-open #root {
   box-shadow: 0 1px 2px rgba(27, 36, 51, 0.05);
   overflow: hidden;
 }
+/* The pinned sermon outline: same card, navy edge, so it reads as the sermon's
+   own rather than one of today's books. Never cleared. */
+.op2-hist-book.op2-hist-outline { border-left-color: #1b2433; }
+.op2-hist-outline .op2-hist-bookhead { color: #1b2433; }
+.op2-hist-outline-refs { padding: 0 10px 9px 12px; }
 .op2-hist-bookhead { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px 12px; }
 .op2-hist-bookname-wrap { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; }
 .op2-hist-bookname { font-size: 15px; font-weight: 700; color: #1b2433; white-space: nowrap; }
