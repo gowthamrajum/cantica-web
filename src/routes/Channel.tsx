@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useLiveState } from '../lib/useLiveState'
 import { useScreenVars } from '../lib/screenVars'
 import { ConfidenceDeck } from '../components/ConfidenceDeck'
-import { Icon } from '../components/app/Icons'
+import { Icon, IconStyleProvider } from '../components/app/Icons'
+import { OpAppearanceSheet } from '../components/OpAppearanceSheet'
+import { useOpAppearance, useThemeChrome } from '../lib/opAppearance'
 import { prettyServiceName } from '../lib/format'
 
 /**
@@ -25,6 +27,10 @@ export function Channel(): JSX.Element {
   const navigate = useNavigate()
   const { state, connected, viewers } = useLiveState(room)
   const liveShowing = !!state?.slide && !state.blackout && !state.clearText && !state.showLogo
+  // The same looks the operator phones offer, kept on the same phone.
+  const look = useOpAppearance('watch')
+  useThemeChrome(look.theme)
+  const [lookOpen, setLookOpen] = useState(false)
 
   // Black the whole document so no paper page background shows through the
   // status-bar / home-indicator safe areas.
@@ -44,7 +50,8 @@ export function Channel(): JSX.Element {
       : { label: 'Connecting', tone: 'is-offline' }
 
   return (
-    <div className="op2-root">
+    <IconStyleProvider value={look.icons}>
+    <div className="op2-root" data-op-theme={look.theme.id} data-op-tone={look.theme.tone}>
       <header className="op2-head">
         <div className="op2-headmain">
           <span className={`op2-status ${status.tone}`}>
@@ -64,6 +71,9 @@ export function Channel(): JSX.Element {
               {viewers}
             </span>
           )}
+          <button onClick={() => setLookOpen(true)} className="op2-iconbtn" aria-label="Appearance" title="Appearance">
+            <Icon name="palette" size={19} />
+          </button>
           <button onClick={() => navigate('/watch')} aria-label="Leave" title="Leave" className="op2-iconbtn">
             <Icon name="close" size={19} active />
           </button>
@@ -73,6 +83,8 @@ export function Channel(): JSX.Element {
       <div className="op2-body">
         <ConfidenceDeck state={state} emptyNext="" onAir={liveShowing} />
       </div>
+      {lookOpen && <OpAppearanceSheet look={look} surface="watch" onClose={() => setLookOpen(false)} />}
     </div>
+    </IconStyleProvider>
   )
 }

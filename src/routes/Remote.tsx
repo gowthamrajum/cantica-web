@@ -17,7 +17,9 @@ import {
 import { operatorId } from '../lib/operatorId'
 import { useLiveState } from '../lib/useLiveState'
 import { SermonVerseForm } from '../components/app/SermonVerseForm'
-import { Icon } from '../components/app/Icons'
+import { Icon, IconStyleProvider } from '../components/app/Icons'
+import { OpAppearanceSheet } from '../components/OpAppearanceSheet'
+import { useOpAppearance, useThemeChrome } from '../lib/opAppearance'
 import { loadBible, teBook, type IndexedBible } from '../lib/bible'
 import { versesFor, type Reference, type VerseLang } from '../lib/reference'
 import { ConfidenceDeck, LABEL_SPACE } from '../components/ConfidenceDeck'
@@ -185,6 +187,10 @@ function Connect({
   const [seat, setSeat] = useState<OperatorSeat>('service')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(initialError)
+  const [lookOpen, setLookOpen] = useState(false)
+  // Not yet a seat, so Automatic shows the service phone's look.
+  const look = useOpAppearance('connect')
+  useThemeChrome(look.theme)
 
   useEffect(() => setError(initialError), [initialError])
 
@@ -212,43 +218,43 @@ function Connect({
   }
 
   return (
-    <div className="op2-connect min-h-[100dvh] text-white">
+    <IconStyleProvider value={look.icons}>
+    <div className="op2-connect" data-op-theme={look.theme.id} data-op-tone={look.theme.tone}>
       <div className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-5 pt-[calc(env(safe-area-inset-top)+28px)] pb-10">
         <div className="mb-8 flex items-center gap-3.5">
           <LogoBadge className="h-12 w-12" />
-          <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-300/80">Cantica</div>
+          <div className="min-w-0 flex-1">
+            <div className="opc-eyebrow">Cantica</div>
             {/* The page had no h1 at all — this line was its title in every
                 sense except the one a screen reader can use. */}
-            <h1 className="text-[22px] font-extrabold leading-tight tracking-tight">Operator</h1>
-            <div className="text-[13px] text-white/55">Run the slides or the sermon from your phone.</div>
+            <h1 className="opc-title">Operator</h1>
+            <div className="opc-sub">Run the slides or the sermon from your phone.</div>
           </div>
+          <button className="op2-iconbtn self-start" onClick={() => setLookOpen(true)} aria-label="Appearance" title="Appearance">
+            <Icon name="palette" size={19} />
+          </button>
         </div>
 
         {!room && (
           <>
             <div className="mb-2.5 flex items-center justify-between">
-              <p className="text-[12px] font-bold uppercase tracking-[0.14em] text-white/45">On air now</p>
-              {sessions && sessions.length > 0 && (
-                <span className="rounded-full bg-white/[0.07] px-2 py-0.5 text-[11.5px] font-bold tabular-nums text-white/55">
-                  {sessions.length}
-                </span>
-              )}
+              <p className="opc-label">On air now</p>
+              {sessions && sessions.length > 0 && <span className="opc-count">{sessions.length}</span>}
             </div>
             {sessions === null && (
               <div className="grid gap-3" aria-label="Checking">
                 {[0, 1].map((k) => (
-                  <div key={k} className="h-[74px] animate-pulse rounded-2xl border border-white/[0.06] bg-white/[0.04]" />
+                  <div key={k} className="opc-skel h-[74px] animate-pulse rounded-2xl" />
                 ))}
               </div>
             )}
             {sessions && sessions.length === 0 && (
-              <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] px-5 py-8 text-center">
-                <span className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-white/[0.06] text-white/50">
+              <div className="opc-empty flex flex-col items-center gap-3 rounded-2xl px-5 py-8 text-center">
+                <span className="opc-tile inline-flex h-11 w-11 items-center justify-center rounded-xl">
                   <Icon name="broadcast-off" size={22} />
                 </span>
                 <p className="font-semibold">Nothing is on air</p>
-                <p className="text-[13.5px] leading-relaxed text-white/55">
+                <p className="opc-muted text-[13.5px] leading-relaxed">
                   Start broadcasting on the presenter computer, and the service appears here.
                 </p>
               </div>
@@ -264,20 +270,20 @@ function Connect({
                   className="op2-connect-card flex w-full min-w-0 items-center gap-3.5 rounded-2xl px-4 py-3.5 text-left transition active:scale-[0.99]"
                 >
                   <span
-                    className={`inline-flex h-11 w-11 flex-none items-center justify-center rounded-xl ${
-                      s.waiting ? 'bg-amber-400/15 text-amber-300' : 'bg-red-500/15 text-red-400'
+                    className={`opc-tile inline-flex h-11 w-11 flex-none items-center justify-center rounded-xl ${
+                      s.waiting ? 'is-wait' : 'is-live'
                     }`}
                   >
                     <Icon name="broadcast" size={22} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15.5px] font-bold">{prettyServiceName(s.label)}</span>
-                    <span className="mt-1 inline-flex items-center gap-1.5 text-[12px] font-semibold">
-                      <span className={`h-1.5 w-1.5 rounded-full ${s.waiting ? 'bg-amber-400' : 'animate-pulse bg-red-500'}`} />
-                      <span className={s.waiting ? 'text-amber-300/90' : 'text-red-300'}>{s.waiting ? 'Waiting to begin' : 'Live now'}</span>
+                    <span className={`opc-state mt-1 inline-flex items-center gap-1.5 text-[12px] font-semibold ${s.waiting ? 'is-wait' : 'is-live'}`}>
+                      <i className={`h-1.5 w-1.5 rounded-full${s.waiting ? '' : ' animate-pulse'}`} />
+                      <span>{s.waiting ? 'Waiting to begin' : 'Live now'}</span>
                     </span>
                   </span>
-                  <Icon name="chevron" size={18} className="flex-none text-white/30" />
+                  <Icon name="chevron" size={18} className="opc-faint flex-none" />
                 </button>
               ))}
             </div>
@@ -286,16 +292,16 @@ function Connect({
 
         {room && (
           <div className="op2-connect-panel rounded-3xl p-5">
-            <button onClick={() => setRoom('')} className="-ml-1 mb-3 inline-flex items-center gap-1 text-[13px] font-semibold text-white/50">
+            <button onClick={() => setRoom('')} className="opc-back -ml-1 mb-3 inline-flex items-center gap-1 text-[13px] font-semibold">
               <Icon name="back" size={16} />
               All services
             </button>
-            <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-white/45">Connecting to</div>
+            <div className="opc-label">Connecting to</div>
             <div className="mb-5 mt-0.5 text-[20px] font-extrabold leading-snug tracking-tight">{prettyServiceName(label)}</div>
 
             {/* Two jobs, two phones: one runs the slides, one puts up verses
                 during the sermon. Each sees only its own controls. */}
-            <div className="mb-2 text-[13px] font-bold text-white/60">This phone will run</div>
+            <div className="opc-field mb-2">This phone will run</div>
             <div className="mb-5 grid grid-cols-2 gap-2.5" role="radiogroup" aria-label="Job">
               {(
                 [
@@ -312,31 +318,25 @@ function Connect({
                     setSeat(id)
                     setError(null)
                   }}
-                  className={`relative rounded-2xl border px-3.5 pb-3.5 pt-3 text-left transition active:scale-[0.99] ${
-                    seat === id
-                      ? 'border-amber-400/80 bg-amber-400/[0.09] shadow-[0_0_0_3px_rgba(245,181,68,0.14)]'
-                      : 'border-white/[0.1] bg-white/[0.03]'
+                  className={`opc-seat relative rounded-2xl border px-3.5 pb-3.5 pt-3 text-left transition active:scale-[0.99]${
+                    seat === id ? ' is-on' : ''
                   }`}
                 >
-                  <span
-                    className={`mb-2.5 inline-flex h-9 w-9 items-center justify-center rounded-xl ${
-                      seat === id ? 'bg-amber-400 text-[#1d1404]' : 'bg-white/[0.07] text-white/60'
-                    }`}
-                  >
+                  <span className="opc-seat-tile mb-2.5 inline-flex h-9 w-9 items-center justify-center rounded-xl">
                     <Icon name={icon} size={19} />
                   </span>
                   {seat === id && (
-                    <span className="absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full bg-amber-400 text-[#1d1404]">
-                      <Icon name="check" size={13} active />
+                    <span className="opc-seat-check absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full">
+                      <Icon name="check" size={13} active iconStyle="bold" />
                     </span>
                   )}
                   <span className="block font-bold">{name}</span>
-                  <span className="block text-[12px] leading-snug text-white/50">{hint}</span>
+                  <span className="opc-muted block text-[12px] leading-snug">{hint}</span>
                 </button>
               ))}
             </div>
 
-            <label htmlFor="op2-pin" className="mb-2 block text-[13px] font-bold text-white/60">
+            <label htmlFor="op2-pin" className="opc-field mb-2 block">
               Control PIN
             </label>
             <input
@@ -352,13 +352,13 @@ function Connect({
               pattern="[0-9]*"
               autoComplete="one-time-code"
               placeholder="••••"
-              className={`w-full rounded-2xl border bg-[#070b14] px-4 py-3.5 text-center text-[26px] font-bold tracking-[0.45em] text-white outline-none transition placeholder:text-white/20 focus:border-amber-400 focus:shadow-[0_0_0_4px_rgba(245,181,68,0.16)] ${
-                error ? 'border-red-400/70' : 'border-white/[0.14]'
+              className={`opc-pin w-full rounded-2xl border px-4 py-3.5 text-center text-[26px] font-bold tracking-[0.45em] transition${
+                error ? ' is-error' : ''
               }`}
             />
 
             {error && (
-              <p role="alert" className="mt-3 flex items-start gap-2 rounded-xl bg-red-500/10 px-3 py-2.5 text-[13px] leading-snug text-red-200">
+              <p role="alert" className="opc-error mt-3 flex items-start gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-snug">
                 <Icon name="info" size={16} className="mt-px flex-none" />
                 <span>{error}</span>
               </p>
@@ -367,11 +367,11 @@ function Connect({
             <button
               onClick={() => void submit()}
               disabled={busy}
-              className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-b from-[#f8c25a] to-[#f5b544] py-3.5 text-[16px] font-extrabold text-[#1d1404] shadow-[0_8px_22px_rgba(245,181,68,0.28)] transition active:scale-[0.99] disabled:opacity-60"
+              className="opc-go mt-4 inline-flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-[16px] font-extrabold transition active:scale-[0.99] disabled:opacity-60"
             >
               {busy ? (
                 <>
-                  <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#1d1404]/30 border-t-[#1d1404]" />
+                  <span className="opc-spin h-4 w-4 animate-spin rounded-full border-2" />
                   Checking…
                 </>
               ) : (
@@ -384,21 +384,23 @@ function Connect({
           </div>
         )}
 
-        <div className="mt-auto pt-10 text-center text-[12.5px] text-white/40">
+        <div className="opc-foot mt-auto pt-10 text-center text-[12.5px]">
           <p className="inline-flex items-center gap-1.5">
             <Icon name="info" size={14} className="flex-none" />
             <span>
-              The PIN is in the <b className="text-white/60">Broadcast</b> panel on the presenter computer.
+              The PIN is in the <b>Broadcast</b> panel on the presenter computer.
             </span>
           </p>
           <div className="mt-3">
-            <Link to="/watch" className="text-white/45 underline-offset-2 hover:underline">
+            <Link to="/watch" className="underline-offset-2 hover:underline">
               ← Back to services
             </Link>
           </div>
         </div>
       </div>
+      {lookOpen && <OpAppearanceSheet look={look} surface="connect" onClose={() => setLookOpen(false)} />}
     </div>
+    </IconStyleProvider>
   )
 }
 
@@ -445,6 +447,9 @@ function OperatorMirror({
    */
   const seat: OperatorSeat = conn.seat ?? 'service'
   const isSermon = seat === 'sermon'
+  const look = useOpAppearance(isSermon ? 'sermon' : 'service')
+  useThemeChrome(look.theme)
+  const [lookOpen, setLookOpen] = useState(false)
   const [switching, setSwitching] = useState(false)
   /** Every passage sent today, so going back to one is a tap, not a retype. */
   const history = useSermonHistory(conn.room)
@@ -893,7 +898,7 @@ function OperatorMirror({
   useEffect(() => {
     // …but not while something is open over it. Arrow keys scroll the drawer,
     // and scrolling it should not also walk the service.
-    if (isSermon || confirmEnd || ending || ended || lostSeat || orderOpen) return
+    if (isSermon || confirmEnd || ending || ended || lostSeat || orderOpen || lookOpen) return
     const onKey = (e: KeyboardEvent): void => {
       // Not while something is being typed. Space is both "next slide" and the
       // commonest character in a reference, so without this, typing "John 3:16"
@@ -911,7 +916,7 @@ function OperatorMirror({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [run, isSermon, confirmEnd, ending, ended, lostSeat, orderOpen])
+  }, [run, isSermon, confirmEnd, ending, ended, lostSeat, orderOpen, lookOpen])
 
   useEffect(() => {
     if (!flash) return
@@ -947,10 +952,16 @@ function OperatorMirror({
     // upright because the keyboard rises along the physical bottom edge, which
     // on a turned frame is beside the field rather than under it; landscape
     // was chosen anyway, so the operator never has to turn auto-rotate on.
-    // It is light: the sermon phone is read and typed on at arm's length in a
-    // lit hall, where the service phone's dark screen is for the back of a dim
-    // room watching the slides.
-    <div className={`op2-root${isSermon ? ' op2-light' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    // The look is the operator's choice (see opAppearance); left on
+    // Automatic, the service phone is dark and the sermon phone light.
+    <IconStyleProvider value={look.icons}>
+    <div
+      className="op2-root"
+      data-op-theme={look.theme.id}
+      data-op-tone={look.theme.tone}
+      onTouchStart={onTouchStart}
+      onTouchEnd={onTouchEnd}
+    >
       <header className="op2-head">
         {/* The service's name is for screen readers and the drawer; on screen
             the header spends its width on what is up now. An operator knows
@@ -1020,6 +1031,9 @@ function OperatorMirror({
               </button>
             </>
           )}
+          <button onClick={() => setLookOpen(true)} className="op2-iconbtn" aria-label="Appearance" title="Appearance">
+            <Icon name="palette" size={19} />
+          </button>
           <button onClick={exit} aria-label="Exit operator" title="Leave" className="op2-iconbtn">
             <Icon name="close" size={19} active />
           </button>
@@ -1109,6 +1123,10 @@ function OperatorMirror({
             </div>
           </div>
         </div>
+      )}
+
+      {lookOpen && (
+        <OpAppearanceSheet look={look} surface={isSermon ? 'sermon' : 'service'} onClose={() => setLookOpen(false)} />
       )}
 
       <div className="op2-body">
@@ -1440,6 +1458,7 @@ function OperatorMirror({
         </div>
       )}
     </div>
+    </IconStyleProvider>
   )
 }
 

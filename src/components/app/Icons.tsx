@@ -1,13 +1,22 @@
-import type { SVGProps } from 'react'
+import { createContext, useContext, useId, type SVGProps } from 'react'
+import type { IconStyle } from '../../lib/opAppearance'
 
 /**
- * One stroked 24×24 icon set for the whole app, so every glyph shares a weight
- * and optical size.
+ * One 24×24 icon set for the whole app, so every glyph shares a weight and
+ * optical size.
  *
  * `active` thickens the stroke rather than swapping to a solid variant: these
  * glyphs carry interior detail (the play triangle, the cross on the Bible), and
  * filling them collapses that detail into a blob. Selection is carried by the
  * gold pill and navy tint behind the icon instead.
+ *
+ * The operator phones can draw the same glyphs in four styles (see
+ * opAppearance): Outline is the set as drawn; Bold is the same lines heavier;
+ * Duotone lays a soft tint of the glyph's body under its lines; Solid fills the
+ * body and cuts its interior detail OUT of the fill, so the cross on the Bible
+ * survives as a gap rather than being painted over. The body and the detail
+ * for each glyph are in FILLS and CUTS below. A glyph with no body (a chevron,
+ * a cross) has nothing to tint or fill, and is drawn Bold in those styles.
  */
 export type IconName =
   | 'home'
@@ -48,10 +57,33 @@ export type IconName =
   | 'book-add'
   | 'chapter-add'
   | 'no-entry'
+  | 'palette'
+  | 'sun'
+  | 'moon'
 
-type Props = SVGProps<SVGSVGElement> & { name: IconName; size?: number; active?: boolean }
+const IconStyleContext = createContext<IconStyle>('outline')
+/** Draw every Icon inside in this style. Outside one, icons are Outline. */
+export const IconStyleProvider = IconStyleContext.Provider
 
-export function Icon({ name, size = 22, active = false, ...rest }: Props): JSX.Element {
+type Props = SVGProps<SVGSVGElement> & { name: IconName; size?: number; active?: boolean; iconStyle?: IconStyle }
+
+const WEIGHT: Record<IconStyle, [number, number]> = {
+  outline: [1.8, 2.15],
+  bold: [2.3, 2.6],
+  duotone: [1.8, 2.15],
+  solid: [2, 2.3]
+}
+
+export function Icon({ name, size = 22, active = false, iconStyle, ...rest }: Props): JSX.Element {
+  const ctx = useContext(IconStyleContext)
+  const mask = useId()
+  const style = iconStyle ?? ctx
+  const fill = FILLS[name]
+  // No body to tint or fill: draw it Bold, so a row of mixed glyphs still
+  // reads as one weight.
+  const look: IconStyle = (style === 'duotone' || style === 'solid') && !fill ? 'bold' : style
+  const [w, wActive] = WEIGHT[look]
+  const cut = look === 'solid' ? CUTS[name] : undefined
   return (
     <svg
       viewBox="0 0 24 24"
@@ -59,14 +91,106 @@ export function Icon({ name, size = 22, active = false, ...rest }: Props): JSX.E
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth={active ? 2.15 : 1.8}
+      strokeWidth={active ? wActive : w}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
+      data-icon-style={look}
       {...rest}
     >
-      {PATHS[name]}
+      {cut && (
+        <defs>
+          <mask id={mask} maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24">
+            <rect width="24" height="24" fill="#fff" stroke="none" />
+            <g stroke="#000" fill="none" strokeWidth={active ? 2.3 : 2}>
+              {cut}
+            </g>
+          </mask>
+        </defs>
+      )}
+      <g mask={cut ? `url(#${mask})` : undefined}>
+        {fill && look === 'duotone' && (
+          // The second tone is the theme's accent where there is a theme
+          // (--op-icon-tint), and a tint of the line colour where there is not.
+          <g style={{ fill: 'var(--op-icon-tint, currentColor)' }} fillOpacity={0.32} stroke="none">
+            {fill}
+          </g>
+        )}
+        {fill && look === 'solid' && (
+          <g fill="currentColor" stroke="none">
+            {fill}
+          </g>
+        )}
+        {PATHS[name]}
+      </g>
     </svg>
+  )
+}
+
+/** The glyph's body: the closed shapes Duotone tints and Solid fills. */
+const FILLS: Partial<Record<IconName, JSX.Element>> = {
+  home: <path d="M5 9.4 12 3.5l7 5.9v11.1H5z" />,
+  watch: <rect x="2.5" y="4.5" width="19" height="13" rx="2.6" />,
+  bible: <path d="M4 4.6A1.6 1.6 0 0 1 5.6 3H19v15.6H5.6A1.6 1.6 0 0 0 4 20.2z" />,
+  'book-add': <path d="M4 4.6A1.6 1.6 0 0 1 5.6 3H19v15.6H5.6A1.6 1.6 0 0 0 4 20.2z" />,
+  'chapter-add': (
+    <path d="M12 6.2C10.3 4.9 7.6 4.4 3 4.6v13.2c4.6-.2 7.3.3 9 1.6 1.7-1.3 4.4-1.8 9-1.6V4.6c-4.6-.2-7.3.3-9 1.6z" />
+  ),
+  songs: (
+    <>
+      <circle cx="6.6" cy="18" r="2.6" />
+      <circle cx="16.6" cy="15.8" r="2.6" />
+      <path d="M9 5.8l10-2v3.4l-10 2z" />
+    </>
+  ),
+  eye: <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z" />,
+  remote: <rect x="6.4" y="2.4" width="11.2" height="19.2" rx="3" />,
+  info: <circle cx="12" cy="12" r="9" />,
+  'no-entry': <circle cx="12" cy="12" r="9" />,
+  sparkle: <path d="M12 3l2.1 5.6L20 10.5l-5.9 1.9L12 18l-2.1-5.6L4 10.5l5.9-1.9z" />,
+  next: <path d="M5.5 5.8 15 12l-9.5 6.2z" />,
+  present: <rect x="2.5" y="3.5" width="19" height="12.5" rx="2" />,
+  broadcast: <circle cx="12" cy="12" r="2.1" />,
+  'broadcast-off': <circle cx="12" cy="12" r="2.1" />,
+  calendar: <rect x="3.4" y="5" width="17.2" height="16" rx="2.6" />,
+  give: <path d="M12 20.4S3.8 14.2 3.8 9.1A4.6 4.6 0 0 1 12 6.3a4.6 4.6 0 0 1 8.2 2.8c0 5.1-8.2 11.3-8.2 11.3z" />,
+  pin: <path d="M12 21.2s7-6.4 7-11.2a7 7 0 1 0-14 0c0 4.8 7 11.2 7 11.2z" />,
+  bell: <path d="M18 15.5V11a6 6 0 1 0-12 0v4.5L4.5 18h15L18 15.5Z" />,
+  copy: <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.2" />,
+  search: <circle cx="11" cy="11" r="7" />,
+  gear: (
+    <path d="M13.95 3.1h-3.9l-.42 2.05a6.9 6.9 0 0 0-1.62.94L6.05 5.4 4.1 8.78l1.55 1.4a7 7 0 0 0 0 1.87l-1.55 1.4 1.95 3.38 1.96-.69c.5.4 1.04.71 1.62.94l.42 2.05h3.9l.42-2.05a6.9 6.9 0 0 0 1.62-.94l1.96.69 1.95-3.38-1.55-1.4a7 7 0 0 0 0-1.87l1.55-1.4-1.95-3.38-1.96.69a6.9 6.9 0 0 0-1.62-.94z" />
+  ),
+  palette: <path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.2-1 2.2-2.1 0-.6-.3-1.1-.6-1.5-.3-.4-.6-.9-.6-1.5 0-1.1.9-1.9 2-1.9h2.2A3.8 3.8 0 0 0 21 10.2C21 6.2 17 3 12 3z" />,
+  sun: <circle cx="12" cy="12" r="4" />,
+  moon: <path d="M20.3 14.6A8.4 8.4 0 1 1 9.4 3.7a6.8 6.8 0 0 0 10.9 10.9z" />
+}
+
+/** Interior detail Solid cuts out of the filled body, so it survives as a gap. */
+const CUTS: Partial<Record<IconName, JSX.Element>> = {
+  home: <path d="M9.9 21v-6.4a2.1 2.1 0 0 1 4.2 0V21z" fill="#000" stroke="none" />,
+  watch: <path d="M10.2 8.6l4.6 2.4-4.6 2.4z" fill="#000" />,
+  bible: <path d="M11.6 6.6v6.4M9.2 9h4.8" />,
+  'book-add': <path d="M11.5 7v6.5M8.25 10.25h6.5" />,
+  'chapter-add': <path d="M12 6.6v12.4M16.5 9v4.4M14.3 11.2h4.4" />,
+  eye: <circle cx="12" cy="12" r="3.4" />,
+  remote: (
+    <>
+      <path d="M12 6.4v4.4" />
+      <circle cx="12" cy="17" r="1.5" fill="#000" stroke="none" />
+    </>
+  ),
+  info: <path d="M12 11v5.4M12 7.8v.2" />,
+  'no-entry': <path d="M7.5 12h9" strokeWidth="3" />,
+  present: <path d="M12 13V7M9.2 9.6 12 6.8l2.8 2.8" />,
+  calendar: <path d="M3.4 10h17.2" />,
+  gear: <circle cx="12" cy="12" r="2.6" fill="#000" stroke="none" />,
+  palette: (
+    <g fill="#000" stroke="none">
+      <circle cx="7.6" cy="11.4" r="1.45" />
+      <circle cx="10.4" cy="7.4" r="1.45" />
+      <circle cx="15.2" cy="7.6" r="1.45" />
+    </g>
   )
 }
 
@@ -290,5 +414,21 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="M12 3.5v8" />
       <path d="M7.1 6.6a7.5 7.5 0 1 0 9.8 0" />
     </>
-  )
+  ),
+  // An artist's palette: the theme picker.
+  palette: (
+    <>
+      <path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.2-1 2.2-2.1 0-.6-.3-1.1-.6-1.5-.3-.4-.6-.9-.6-1.5 0-1.1.9-1.9 2-1.9h2.2A3.8 3.8 0 0 0 21 10.2C21 6.2 17 3 12 3z" />
+      <circle cx="7.6" cy="11.4" r="1" />
+      <circle cx="10.4" cy="7.4" r="1" />
+      <circle cx="15.2" cy="7.6" r="1" />
+    </>
+  ),
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
+    </>
+  ),
+  moon: <path d="M20.3 14.6A8.4 8.4 0 1 1 9.4 3.7a6.8 6.8 0 0 0 10.9 10.9z" />
 }

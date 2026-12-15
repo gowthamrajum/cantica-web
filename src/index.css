@@ -965,7 +965,8 @@ html.channel-open #root {
   width: var(--mvw, 100vw);
   height: var(--mvh, 100vh);
   overflow: hidden;
-  background: #000;
+  /* The operator theme's ground when one is set (see useThemeChrome). */
+  background: var(--op-doc-bg, #000);
 }
 /* Size from the JS-measured PHYSICAL screen (--mvw/--mvh), not inset:0 / vw / vh.
    On iOS the layout viewport can be shorter than the real screen (e.g. 894 vs
@@ -1361,53 +1362,266 @@ html.channel-open #root {
     calc(env(safe-area-inset-bottom) + 8px) calc(env(safe-area-inset-left) + 12px);
 }
 
-/* ---- operator chrome ----
-   One set of tokens, two themes: the service phone is dark (it is read at the
-   back of a dim room, against the slides), the sermon phone is light (read
-   and typed on at arm's length in a lit hall). Every control below takes its
-   colours from these, so the two phones are one product in two lights rather
-   than two screens that happen to share a header. */
-.op2-root {
+/* ---- operator chrome: themes ----
+   Every control on the operator phones, the connect screen and the Watch view
+   takes its colours from these tokens, so a theme is one block here and nothing
+   else. The theme is chosen on the phone (src/lib/opAppearance.ts) and set as
+   data-op-theme on the root; Midnight is the default for a root that has none.
+   The slide cards stay black in every theme: they show what the screen shows.
+
+   Tokens: ground (bg, bg-glow), surfaces (surface, surface-2, panel), lines
+   (border, border-strong), ink (text, muted, faint), the inverse chip
+   (strong, strong-ink), the brand accent (accent, accent-2 for the top of its
+   gradient, accent-ink on it, accent-soft behind it, accent-text for it as
+   text, accent-glow under it), info (the blue of "where we are"), live (red
+   for on air and anything that ends something), warn, ok, shadow, scrim,
+   radius. */
+.op2-root,
+.op2-connect {
   --op-bg: #070a11;
+  --op-bg-glow: #111a2c;
   --op-surface: #0f1522;
   --op-surface-2: #161e2e;
+  --op-panel: #0b101b;
   --op-border: rgba(255, 255, 255, 0.08);
   --op-border-strong: rgba(255, 255, 255, 0.16);
   --op-text: #eef1f7;
-  --op-muted: rgba(226, 232, 240, 0.56);
-  --op-faint: rgba(226, 232, 240, 0.36);
+  --op-muted: rgba(226, 232, 240, 0.6);
+  --op-faint: rgba(226, 232, 240, 0.38);
+  --op-strong: #e8ecf4;
+  --op-strong-ink: #0b1120;
   --op-accent: #f5b544;
+  --op-accent-2: #f8c25a;
   --op-accent-ink: #1d1404;
   --op-accent-soft: rgba(245, 181, 68, 0.14);
+  --op-accent-text: #f5c060;
+  --op-accent-glow: rgba(245, 181, 68, 0.28);
   --op-info: #38bdf8;
+  --op-info-2: #818cf8;
   --op-info-soft: rgba(56, 189, 248, 0.14);
+  --op-info-ink: #04131d;
+  --op-info-text: #bae6fd;
+  --op-info-border: rgba(56, 189, 248, 0.4);
   --op-live: #ef4444;
   --op-live-soft: rgba(239, 68, 68, 0.16);
+  --op-live-text: #fecaca;
+  --op-live-icon: #f87171;
+  --op-warn: #fcd34d;
   --op-ok: #22c55e;
   --op-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 24px rgba(0, 0, 0, 0.35);
+  --op-scrim: rgba(3, 6, 12, 0.62);
   --op-radius: 14px;
-  background: radial-gradient(120% 80% at 50% -10%, #111a2c 0%, var(--op-bg) 60%);
+  /* Duotone icons' second tone. */
+  --op-icon-tint: var(--op-accent);
+  color-scheme: dark;
+  color: var(--op-text);
+  background: radial-gradient(120% 80% at 50% -10%, var(--op-bg-glow) 0%, var(--op-bg) 60%);
   font-feature-settings: 'cv11', 'ss01';
 }
-.op2-light {
+
+/* Graphite: neutral charcoal and violet, tighter corners. */
+[data-op-theme='graphite'] {
+  --op-bg: #0c0c0e;
+  --op-bg-glow: #19191e;
+  --op-surface: #141417;
+  --op-surface-2: #1c1c21;
+  --op-panel: #101013;
+  --op-border: rgba(255, 255, 255, 0.07);
+  --op-border-strong: rgba(255, 255, 255, 0.13);
+  --op-text: #ededf0;
+  --op-muted: rgba(237, 237, 240, 0.58);
+  --op-faint: rgba(237, 237, 240, 0.36);
+  --op-strong: #ededf0;
+  --op-strong-ink: #141417;
+  --op-accent: #8b7cf6;
+  --op-accent-2: #a294ff;
+  --op-accent-ink: #ffffff;
+  --op-accent-soft: rgba(139, 124, 246, 0.16);
+  --op-accent-text: #b8aeff;
+  --op-accent-glow: rgba(139, 124, 246, 0.32);
+  --op-info: #2dd4bf;
+  --op-info-2: #60a5fa;
+  --op-info-soft: rgba(45, 212, 191, 0.13);
+  --op-info-ink: #032321;
+  --op-info-text: #99f6e4;
+  --op-info-border: rgba(45, 212, 191, 0.4);
+  --op-live: #f43f5e;
+  --op-live-soft: rgba(244, 63, 94, 0.15);
+  --op-live-text: #fecdd3;
+  --op-live-icon: #fb7185;
+  --op-warn: #fbbf24;
+  --op-ok: #34d399;
+  --op-shadow: 0 1px 0 rgba(255, 255, 255, 0.035) inset, 0 8px 22px rgba(0, 0, 0, 0.4);
+  --op-scrim: rgba(0, 0, 0, 0.6);
+  --op-radius: 10px;
+  color-scheme: dark;
+}
+
+/* Onyx: true black, the strongest contrast — for the darkest room, and an
+   OLED phone that spends nothing lighting the ground. */
+[data-op-theme='onyx'] {
+  --op-bg: #000000;
+  --op-bg-glow: #000000;
+  --op-surface: #0b0b0b;
+  --op-surface-2: #161616;
+  --op-panel: #050505;
+  --op-border: rgba(255, 255, 255, 0.16);
+  --op-border-strong: rgba(255, 255, 255, 0.3);
+  --op-text: #ffffff;
+  --op-muted: rgba(255, 255, 255, 0.76);
+  --op-faint: rgba(255, 255, 255, 0.52);
+  --op-strong: #ffffff;
+  --op-strong-ink: #000000;
+  --op-accent: #ffd60a;
+  --op-accent-2: #ffe24d;
+  --op-accent-ink: #000000;
+  --op-accent-soft: rgba(255, 214, 10, 0.16);
+  --op-accent-text: #ffd60a;
+  --op-accent-glow: rgba(255, 214, 10, 0.25);
+  --op-info: #00b4ff;
+  --op-info-2: #5ee0ff;
+  --op-info-soft: rgba(0, 180, 255, 0.18);
+  --op-info-ink: #00131c;
+  --op-info-text: #a6e6ff;
+  --op-info-border: rgba(0, 180, 255, 0.6);
+  --op-live: #ff3b30;
+  --op-live-soft: rgba(255, 59, 48, 0.2);
+  --op-live-text: #ffc8c4;
+  --op-live-icon: #ff6259;
+  --op-warn: #ffd60a;
+  --op-ok: #30d158;
+  --op-shadow: none;
+  --op-scrim: rgba(0, 0, 0, 0.72);
+  --op-radius: 12px;
+  color-scheme: dark;
+}
+
+/* Daylight: ivory and gold — the sermon phone's look before there were themes. */
+[data-op-theme='daylight'] {
   --op-bg: #f3f0e9;
+  --op-bg-glow: #f3f0e9;
   --op-surface: #ffffff;
   --op-surface-2: #f7f4ee;
+  --op-panel: #fbf9f4;
   --op-border: #e6e0d4;
   --op-border-strong: #d8d0c0;
   --op-text: #172033;
-  --op-muted: #6b7280;
-  --op-faint: #9aa0ab;
+  --op-muted: #5f6673;
+  --op-faint: #959ba6;
+  --op-strong: #1b2433;
+  --op-strong-ink: #ffffff;
   --op-accent: #e8a019;
+  --op-accent-2: #f5b544;
   --op-accent-ink: #1d1404;
   --op-accent-soft: #fbeccb;
+  --op-accent-text: #a16207;
+  --op-accent-glow: rgba(232, 160, 25, 0.28);
   --op-info: #0284c7;
+  --op-info-2: #6366f1;
   --op-info-soft: #e0f2fe;
+  --op-info-ink: #ffffff;
+  --op-info-text: #075985;
+  --op-info-border: #7dd3fc;
   --op-live: #dc2626;
   --op-live-soft: #fee2e2;
+  --op-live-text: #991b1b;
+  --op-live-icon: #dc2626;
+  --op-warn: #b45309;
+  --op-ok: #16a34a;
   --op-shadow: 0 1px 2px rgba(23, 32, 51, 0.06), 0 6px 18px rgba(23, 32, 51, 0.07);
-  background: var(--op-bg);
-  color: var(--op-text);
+  --op-scrim: rgba(23, 32, 51, 0.38);
+  --op-radius: 14px;
+  color-scheme: light;
+}
+
+/* Porcelain: cool white, slate ink and a working blue. */
+[data-op-theme='porcelain'] {
+  --op-bg: #f4f6f9;
+  --op-bg-glow: #f4f6f9;
+  --op-surface: #ffffff;
+  --op-surface-2: #f1f4f8;
+  --op-panel: #f8fafc;
+  --op-border: #e3e8ef;
+  --op-border-strong: #cfd7e3;
+  --op-text: #0f172a;
+  --op-muted: #556072;
+  --op-faint: #8f9bad;
+  --op-strong: #0f172a;
+  --op-strong-ink: #ffffff;
+  --op-accent: #2563eb;
+  --op-accent-2: #3b82f6;
+  --op-accent-ink: #ffffff;
+  --op-accent-soft: #e0eaff;
+  --op-accent-text: #1d4ed8;
+  --op-accent-glow: rgba(37, 99, 235, 0.28);
+  --op-info: #0891b2;
+  --op-info-2: #6366f1;
+  --op-info-soft: #e0f7fb;
+  --op-info-ink: #ffffff;
+  --op-info-text: #155e75;
+  --op-info-border: #67d4e8;
+  --op-live: #e11d48;
+  --op-live-soft: #ffe4e9;
+  --op-live-text: #9f1239;
+  --op-live-icon: #e11d48;
+  --op-warn: #b45309;
+  --op-ok: #059669;
+  --op-shadow: 0 1px 2px rgba(15, 23, 42, 0.06), 0 4px 14px rgba(15, 23, 42, 0.06);
+  --op-scrim: rgba(15, 23, 42, 0.36);
+  --op-radius: 10px;
+  color-scheme: light;
+}
+
+/* Sage: soft green-grey and emerald, the roundest corners. */
+[data-op-theme='sage'] {
+  --op-bg: #eef2ee;
+  --op-bg-glow: #eef2ee;
+  --op-surface: #fbfcfa;
+  --op-surface-2: #f1f5f1;
+  --op-panel: #f6f8f5;
+  --op-border: #dde5dc;
+  --op-border-strong: #c7d3c6;
+  --op-text: #14231b;
+  --op-muted: #56645b;
+  --op-faint: #8f9c93;
+  --op-strong: #1d3a2b;
+  --op-strong-ink: #ffffff;
+  --op-accent: #0f8a5f;
+  --op-accent-2: #16a36f;
+  --op-accent-ink: #ffffff;
+  --op-accent-soft: #dcf1e6;
+  --op-accent-text: #0b6b49;
+  --op-accent-glow: rgba(15, 138, 95, 0.26);
+  --op-info: #2563eb;
+  --op-info-2: #7c3aed;
+  --op-info-soft: #e3ecfd;
+  --op-info-ink: #ffffff;
+  --op-info-text: #1e40af;
+  --op-info-border: #93b4f5;
+  --op-live: #dc2626;
+  --op-live-soft: #fde3e3;
+  --op-live-text: #991b1b;
+  --op-live-icon: #dc2626;
+  --op-warn: #a16207;
+  --op-ok: #15803d;
+  --op-shadow: 0 1px 2px rgba(20, 35, 27, 0.06), 0 6px 16px rgba(20, 35, 27, 0.06);
+  --op-scrim: rgba(20, 35, 27, 0.34);
+  --op-radius: 16px;
+  color-scheme: light;
+}
+
+/* A keyboard or switch user sees where they are, in every theme. */
+.op2-root :is(button, a):focus-visible,
+.op2-connect :is(button, a):focus-visible {
+  outline: 2px solid var(--op-accent);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .op2-root *,
+  .op2-connect * {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Header: status and where-we-are on the left, this phone's controls on the
@@ -1423,7 +1637,7 @@ html.channel-open #root {
   border: 1px solid var(--op-border); background: var(--op-surface); color: var(--op-muted);
 }
 .op2-status i { width: 7px; height: 7px; border-radius: 999px; background: currentColor; }
-.op2-status.is-live { color: #fff; background: var(--op-live); border-color: transparent; box-shadow: 0 4px 14px rgba(239, 68, 68, 0.35); }
+.op2-status.is-live { color: #fff; background: var(--op-live); border-color: transparent; box-shadow: 0 4px 14px color-mix(in srgb, var(--op-live) 35%, transparent); }
 .op2-status.is-live i { background: #fff; animation: op2-pulse 1.6s ease-in-out infinite; }
 .op2-status.is-standby { color: var(--op-accent); }
 .op2-status.is-offline i { background: var(--op-faint); }
@@ -1446,8 +1660,7 @@ html.channel-open #root {
   transition: background 0.15s, color 0.15s, transform 0.1s;
 }
 .op2-iconbtn:active { transform: scale(0.94); background: var(--op-surface-2); color: var(--op-text); }
-.op2-iconbtn.is-danger { color: #f87171; }
-.op2-light .op2-iconbtn.is-danger { color: var(--op-live); }
+.op2-iconbtn.is-danger { color: var(--op-live-icon); }
 /* Which job this phone does, as a segmented control: the job it has is lit,
    the other is one tap away. */
 .op2-seats { display: inline-flex; height: 36px; padding: 3px; border-radius: 11px; background: var(--op-surface); border: 1px solid var(--op-border); }
@@ -1455,11 +1668,11 @@ html.channel-open #root {
   position: relative; min-width: 74px; padding: 0 12px; border-radius: 8px;
   font-size: 13px; font-weight: 700; color: var(--op-muted); transition: background 0.15s, color 0.15s;
 }
-.op2-seats button.is-on { background: var(--op-accent); color: var(--op-accent-ink); box-shadow: 0 2px 8px rgba(232, 160, 25, 0.3); }
+.op2-seats button.is-on { background: var(--op-accent); color: var(--op-accent-ink); box-shadow: 0 2px 8px var(--op-accent-glow); }
 .op2-seats button:disabled { opacity: 0.6; }
 .op2-tab-dot { position: absolute; top: 5px; right: 6px; width: 7px; height: 7px; border-radius: 999px; background: var(--op-live); box-shadow: 0 0 0 2px var(--op-surface); }
 .op2-progress { position: absolute; left: 0; right: 0; bottom: 4px; height: 3px; border-radius: 999px; background: var(--op-border); overflow: hidden; }
-.op2-progress i { position: absolute; inset: 0; transform-origin: left center; background: linear-gradient(90deg, var(--op-info), #818cf8); border-radius: inherit; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.op2-progress i { position: absolute; inset: 0; transform-origin: left center; background: linear-gradient(90deg, var(--op-info), var(--op-info-2)); border-radius: inherit; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 
 /* The slide cards. The label is a chip ON the card — a floating word over the
    lyrics read as part of the slide — and the card on air wears the live ring. */
@@ -1475,7 +1688,7 @@ html.channel-open #root {
   border: 1px solid var(--op-border-strong); background: #000; box-shadow: var(--op-shadow);
   transition: box-shadow 0.25s, border-color 0.25s;
 }
-.op2-card.is-air { border-color: rgba(239, 68, 68, 0.75); box-shadow: 0 0 0 1px rgba(239, 68, 68, 0.35), 0 10px 30px rgba(239, 68, 68, 0.16); }
+.op2-card.is-air { border-color: color-mix(in srgb, var(--op-live) 75%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--op-live) 35%, transparent), 0 10px 30px color-mix(in srgb, var(--op-live) 16%, transparent); }
 .op2-section-next .op2-card { opacity: 0.92; }
 .op2-end { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: rgba(255, 255, 255, 0.45); font-size: 14px; font-weight: 600; background: radial-gradient(circle at 50% 40%, #1b2947 0%, #0f1728 100%); }
 
@@ -1488,13 +1701,13 @@ html.channel-open #root {
   color: var(--op-text); background: var(--op-surface); border: 1px solid var(--op-border-strong);
   font-size: 16px; font-weight: 800; transition: transform 0.1s, filter 0.15s;
 }
-.op2-transport button.is-primary { flex: 1; color: var(--op-accent-ink); background: linear-gradient(180deg, #f8c25a, var(--op-accent)); border-color: transparent; box-shadow: 0 6px 18px rgba(245, 181, 68, 0.28); }
+.op2-transport button.is-primary { flex: 1; color: var(--op-accent-ink); background: linear-gradient(180deg, var(--op-accent-2), var(--op-accent)); border-color: transparent; box-shadow: 0 6px 18px var(--op-accent-glow); }
 .op2-transport button.is-primary span { padding-left: 6px; }
 .op2-transport button:active { transform: scale(0.97); filter: brightness(0.95); }
 
 /* The order of service, sliding in over the deck. */
 .op2-drawer-wrap { position: fixed; inset: 0; z-index: 60; display: flex; justify-content: flex-end; }
-.op2-drawer-scrim { position: absolute; inset: 0; background: rgba(3, 6, 12, 0.6); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: op2-fade 0.18s ease-out; }
+.op2-drawer-scrim { position: absolute; inset: 0; background: var(--op-scrim); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); animation: op2-fade 0.18s ease-out; }
 .op2-drawer {
   position: relative; width: min(52%, 420px); min-width: 300px; height: 100%;
   display: flex; flex-direction: column; background: var(--op-surface);
@@ -1515,22 +1728,22 @@ html.channel-open #root {
   border: 1px solid transparent; overflow: hidden;
 }
 .op2-drawer-item:active { background: var(--op-surface-2); }
-.op2-drawer-item.is-live { background: var(--op-info-soft); border-color: rgba(56, 189, 248, 0.35); font-weight: 700; }
+.op2-drawer-item.is-live { background: var(--op-info-soft); border-color: var(--op-info-border); font-weight: 700; }
 .op2-drawer-n { flex: none; width: 20px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--op-faint); text-align: right; }
 .op2-drawer-kind { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 8px; background: var(--op-surface-2); color: var(--op-muted); }
-.op2-drawer-item.is-live .op2-drawer-kind { background: rgba(56, 189, 248, 0.2); color: var(--op-info); }
+.op2-drawer-item.is-live .op2-drawer-kind { background: color-mix(in srgb, var(--op-info) 20%, transparent); color: var(--op-info); }
 .op2-drawer-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Tabular figures so the counts stay in a column and don't jitter as the
    live one ticks 9/10 → 10/10 while the drawer is open. */
 .op2-drawer-count { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--op-faint); }
 .op2-drawer-item.is-live .op2-drawer-count { color: var(--op-info); font-weight: 700; }
-.op2-drawer-now { flex: none; padding: 2px 7px; border-radius: 6px; background: var(--op-info); color: #04131d; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-.op2-drawer-bar { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 2px; border-radius: 999px; background: rgba(56, 189, 248, 0.18); overflow: hidden; }
+.op2-drawer-now { flex: none; padding: 2px 7px; border-radius: 6px; background: var(--op-info); color: var(--op-info-ink); font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.op2-drawer-bar { position: absolute; left: 12px; right: 12px; bottom: 4px; height: 2px; border-radius: 999px; background: color-mix(in srgb, var(--op-info) 18%, transparent); overflow: hidden; }
 .op2-drawer-bar i { position: absolute; inset: 0; transform-origin: left center; background: var(--op-info); }
 .op2-drawer-empty { padding: 24px 12px; text-align: center; color: var(--op-muted); font-size: 13.5px; line-height: 1.5; }
 
 /* Confirmations: a card over a blurred scrim, never a wall of text. */
-.op2-ask { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(3, 6, 12, 0.66); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: op2-fade 0.18s ease-out; }
+.op2-ask { position: absolute; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; padding: 20px; background: var(--op-scrim); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: op2-fade 0.18s ease-out; }
 .op2-ask-card {
   width: min(460px, 100%); display: flex; flex-direction: column; align-items: center; gap: 8px;
   padding: 22px 22px 18px; border-radius: 20px; text-align: center;
@@ -1540,20 +1753,20 @@ html.channel-open #root {
 @keyframes op2-rise { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 .op2-ask-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; margin-bottom: 2px; background: var(--op-live-soft); color: var(--op-live); }
 .op2-ask-icon.is-info { background: var(--op-info-soft); color: var(--op-info); }
-.op2-ask-icon.is-done { background: rgba(34, 197, 94, 0.15); color: var(--op-ok); }
+.op2-ask-icon.is-done { background: color-mix(in srgb, var(--op-ok) 15%, transparent); color: var(--op-ok); }
 .op2-ask-title { font-size: 18px; font-weight: 800; letter-spacing: -0.01em; color: var(--op-text); }
 .op2-ask-body { max-width: 34rem; font-size: 13.5px; line-height: 1.55; color: var(--op-muted); }
 .op2-ask-row { display: flex; gap: 10px; width: 100%; margin-top: 8px; }
 .op2-ask-row button { flex: 1; height: 46px; border-radius: 12px; font-size: 15px; font-weight: 700; transition: transform 0.1s; }
 .op2-ask-row button:active { transform: scale(0.98); }
 .op2-ask-no { background: var(--op-surface-2); color: var(--op-text); border: 1px solid var(--op-border-strong); }
-.op2-ask-yes { background: var(--op-live); color: #fff; box-shadow: 0 6px 18px rgba(239, 68, 68, 0.3); }
+.op2-ask-yes { background: var(--op-live); color: #fff; box-shadow: 0 6px 18px color-mix(in srgb, var(--op-live) 30%, transparent); }
 
 .op2-toast {
   position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom) + 24px); transform: translateX(-50%); z-index: 20;
   max-width: 90%; padding: 10px 18px; border-radius: 12px; pointer-events: none;
-  background: rgba(15, 21, 34, 0.94); color: #fff; border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.4); font-size: 14px; font-weight: 600; text-align: center;
+  background: var(--op-strong); color: var(--op-strong-ink); border: 1px solid var(--op-border-strong);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.3); font-size: 14px; font-weight: 600; text-align: center;
   animation: op2-rise 0.2s ease-out;
 }
 
@@ -1570,18 +1783,18 @@ html.channel-open #root {
 .op2-sermon-nav button svg { flex: none; color: var(--op-muted); }
 /* The verse either side of what is up: tinted, so a control that changes what
    is QUOTED is not mistaken for one that moves the service. */
-.op2-sermon-nav .op2-vstep { flex: 0 0 auto; min-width: 64px; border-color: rgba(2, 132, 199, 0.3); background: var(--op-info-soft); color: var(--op-info); font-variant-numeric: tabular-nums; box-shadow: none; }
+.op2-sermon-nav .op2-vstep { flex: 0 0 auto; min-width: 64px; border-color: var(--op-info-border); background: var(--op-info-soft); color: var(--op-info); font-variant-numeric: tabular-nums; box-shadow: none; }
 /* Off the live stream: red, so it is never mistaken for a way of moving on. */
-.op2-sermon-nav .op2-streamoff { flex: 0 0 auto; border-color: rgba(220, 38, 38, 0.3); background: var(--op-live-soft); color: var(--op-live); box-shadow: none; }
+.op2-sermon-nav .op2-streamoff { flex: 0 0 auto; border-color: color-mix(in srgb, var(--op-live) 30%, transparent); background: var(--op-live-soft); color: var(--op-live); box-shadow: none; }
 .op2-sermon-nav .op2-streamoff svg { color: currentColor; }
 .op2-sermon-off {
   display: flex; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: var(--op-radius);
   background: var(--op-surface); border: 1px solid var(--op-border); box-shadow: var(--op-shadow);
 }
-.op2-sermon-off-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--op-accent-soft); color: #a16207; }
+.op2-sermon-off-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 12px; background: var(--op-accent-soft); color: var(--op-accent-text); }
 .op2-sermon-off-text { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.45; color: var(--op-muted); }
 .op2-sermon-off-title { font-size: 14.5px; font-weight: 800; color: var(--op-text); }
-.op2-sermon-off button { flex: none; height: 40px; padding: 0 14px; border-radius: 11px; background: var(--op-accent); color: var(--op-accent-ink); font-weight: 800; font-size: 13.5px; box-shadow: 0 4px 12px rgba(232, 160, 25, 0.28); }
+.op2-sermon-off button { flex: none; height: 40px; padding: 0 14px; border-radius: 11px; background: var(--op-accent); color: var(--op-accent-ink); font-weight: 800; font-size: 13.5px; box-shadow: 0 4px 12px var(--op-accent-glow); }
 .op2-sermon-off button:active { transform: scale(0.97); }
 
 /* The reference field. 16px+ or iOS zooms the page on focus. */
@@ -1598,8 +1811,8 @@ html.channel-open #root {
 .vf-input:disabled { opacity: 0.5; }
 .vf-go {
   flex: none; display: inline-flex; align-items: center; justify-content: center; width: 64px; height: 50px; border-radius: 13px;
-  background: linear-gradient(180deg, #f8c25a, var(--op-accent, #f5c360)); color: var(--op-accent-ink, #1a1204);
-  box-shadow: 0 6px 16px rgba(232, 160, 25, 0.3); transition: transform 0.1s, opacity 0.15s;
+  background: linear-gradient(180deg, var(--op-accent-2, #f8c25a), var(--op-accent, #f5c360)); color: var(--op-accent-ink, #1a1204);
+  box-shadow: 0 6px 16px var(--op-accent-glow, rgba(232, 160, 25, 0.3)); transition: transform 0.1s, opacity 0.15s;
 }
 .vf-go:disabled { opacity: 0.4; box-shadow: none; }
 .vf-go:active { transform: scale(0.96); }
@@ -1637,9 +1850,9 @@ html.channel-open #root {
   margin-top: 10px;
   padding: 12px 14px;
   border-radius: 12px;
-  border: 1px solid rgba(248, 113, 113, 0.35);
-  background: rgba(239, 68, 68, 0.14);
-  color: #fecaca;
+  border: 1px solid color-mix(in srgb, var(--op-live, #ef4444) 35%, transparent);
+  background: var(--op-live-soft, rgba(239, 68, 68, 0.14));
+  color: var(--op-live-text, #fecaca);
   font-size: 14.5px;
   font-weight: 700;
   text-align: center;
@@ -1649,7 +1862,7 @@ html.channel-open #root {
   margin-top: 2px;
   font-size: 12px;
   font-weight: 400;
-  color: rgba(255, 255, 255, 0.55);
+  color: color-mix(in srgb, var(--op-live-text, #fecaca) 70%, transparent);
 }
 .op2-verseoff:active { transform: scale(0.99); }
 
@@ -1692,9 +1905,9 @@ html.channel-open #root {
 
 .vf-meta { display: flex; align-items: center; gap: 10px; min-width: 0; }
 
-.vf-preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: rgba(255, 255, 255, 0.55); }
-.vf-preview b { color: #fff; }
-.vf-preview.is-error { color: #fcd34d; }
+.vf-preview { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--op-muted, rgba(255, 255, 255, 0.55)); }
+.vf-preview b { color: var(--op-text, #fff); }
+.vf-preview.is-error { color: var(--op-warn, #fcd34d); }
 .vf-books { display: flex; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding-bottom: 2px; }
 .vf-books::-webkit-scrollbar { display: none; }
 .vf-books button {
@@ -1705,14 +1918,14 @@ html.channel-open #root {
   min-height: 40px;
   padding: 0 14px;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
+  border: 1px solid var(--op-border-strong, rgba(255, 255, 255, 0.16));
+  background: var(--op-surface, rgba(255, 255, 255, 0.06));
+  color: var(--op-text, #fff);
   font-size: 14.5px;
   font-weight: 600;
   white-space: nowrap;
 }
-.vf-books button small { font-size: 11px; font-weight: 400; color: rgba(255, 255, 255, 0.5); }
+.vf-books button small { font-size: 11px; font-weight: 400; color: var(--op-faint, rgba(255, 255, 255, 0.5)); }
 .vf-books button:active { transform: scale(0.97); }
 
 /* History rows by chapter: the number, its passages, and + for another verse
@@ -1720,39 +1933,23 @@ html.channel-open #root {
 
 /* The verses of the passage on screen, for walking it from the sermon phone. */
 .op2-passage { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.op2-passage-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: rgba(255, 255, 255, 0.45); margin-right: 2px; }
+.op2-passage-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.12em; color: var(--op-faint, rgba(255, 255, 255, 0.45)); margin-right: 2px; }
 .op2-passage button {
   min-width: 40px;
   min-height: 36px;
   padding: 0 10px;
   border-radius: 9px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--op-border-strong, rgba(255, 255, 255, 0.14));
+  background: var(--op-surface-2, rgba(255, 255, 255, 0.06));
   font-size: 14px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: inherit;
 }
-.op2-passage button.is-up { border-color: #38bdf8; background: rgba(56, 189, 248, 0.18); color: #e0f2fe; }
+.op2-passage button.is-up { border-color: var(--op-info, #38bdf8); background: var(--op-info-soft, rgba(56, 189, 248, 0.18)); color: var(--op-info-text, #e0f2fe); }
 .op2-passage button:active { transform: scale(0.96); }
 /* An out-of-range note can be longer than one line, and it is the answer. */
 .vf-preview.is-error { white-space: normal; }
-
-/* ---- the sermon phone is light ----
-   Only the chrome: the current-slide card stays as the screen looks. */
-
-.op2-light .op2-passage-label { color: #8a8f99; }
-.op2-light .op2-passage button { background: #f6f3ec; border-color: #e2dccf; color: #1b2433; }
-.op2-light .op2-passage button.is-up { background: #e0f2fe; border-color: #38bdf8; color: #075985; }
-
-.op2-light .vf-preview { color: #6b7280; }
-.op2-light .vf-preview b { color: #1b2433; }
-.op2-light .vf-preview.is-error { color: #b45309; }
-.op2-light .vf-books button { background: #fff; border-color: #ddd5c6; color: #1b2433; }
-.op2-light .vf-books button small { color: #8a8f99; }
-
-.op2-light .op2-verseoff { background: #fee2e2; border-color: #fca5a5; color: #991b1b; }
-.op2-light .op2-verseoff span { color: rgba(127, 29, 29, 0.65); }
 
 /* ---- Verses today ----
    A card per book, a row per chapter: the chapter's number as a badge, its
@@ -1764,56 +1961,56 @@ html.channel-open #root {
   flex: 0 0 38%;
   min-width: 0;
   min-height: 0;
-  border-radius: 16px;
-  border: 1px solid #e6e0d4;
-  background: #fbf9f4;
+  border-radius: calc(var(--op-radius) + 2px);
+  border: 1px solid var(--op-border);
+  background: var(--op-panel);
 }
 .op2-hist-head {
   display: flex;
   align-items: center;
   gap: 7px;
   padding: 10px 12px 8px;
-  color: #8a6a2b;
+  color: var(--op-accent-text);
 }
-.op2-hist-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: #6b6f78; }
+.op2-hist-title { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: var(--op-muted); }
 .op2-hist-count {
   min-width: 20px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: #ece6da;
-  color: #4b5563;
+  background: color-mix(in srgb, var(--op-text) 8%, transparent);
+  color: var(--op-muted);
   font-size: 11.5px;
   font-weight: 800;
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.op2-hist-clear { margin-left: auto; padding: 3px 8px; border-radius: 7px; font-size: 12px; font-weight: 600; color: #8a8f99; }
-.op2-hist-clear:active { background: #ece6da; }
+.op2-hist-clear { margin-left: auto; padding: 3px 8px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--op-faint); }
+.op2-hist-clear:active { background: var(--op-surface-2); }
 /* Its own scroller, and excluded from the deck's swipe (see OVERLAY in
    Remote.tsx): scrolling this list is a swipe up, and a swipe up is Next. */
 .op2-hist-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 10px 10px; display: flex; flex-direction: column; gap: 8px; }
 .op2-hist-book {
   /* Full height always: the list scrolls rather than squeezing cards. */
   flex: none;
-  border-radius: 12px;
-  border: 1px solid #ebe5d9;
-  border-left: 3px solid #f5c360;
-  background: #fff;
-  box-shadow: 0 1px 2px rgba(27, 36, 51, 0.05);
+  border-radius: calc(var(--op-radius) - 2px);
+  border: 1px solid var(--op-border);
+  border-left: 3px solid var(--op-accent);
+  background: var(--op-surface);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
   overflow: hidden;
 }
 /* The pinned sermon outline: same card, navy edge, so it reads as the sermon's
    own rather than one of today's books. Never cleared. */
-.op2-hist-book.op2-hist-outline { border-left-color: #1b2433; }
-.op2-hist-outline .op2-hist-bookhead { color: #1b2433; }
+.op2-hist-book.op2-hist-outline { border-left-color: var(--op-strong); }
+.op2-hist-outline .op2-hist-bookhead { color: var(--op-text); }
 .op2-hist-outline-refs { padding: 0 10px 9px 12px; }
 .op2-hist-bookhead { display: flex; align-items: center; gap: 8px; padding: 8px 10px 6px 12px; }
 .op2-hist-bookname-wrap { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex: 1; }
-.op2-hist-bookname { font-size: 15px; font-weight: 700; color: #1b2433; white-space: nowrap; }
-.op2-hist-bookkey { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: #8a8f99; }
+.op2-hist-bookname { font-size: 15px; font-weight: 700; color: var(--op-text); white-space: nowrap; }
+.op2-hist-bookkey { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; color: var(--op-faint); }
 .op2-hist-chapters { display: flex; flex-direction: column; padding: 0 10px 8px 12px; }
 .op2-hist-chapter { display: flex; align-items: flex-start; gap: 8px; padding: 5px 0; }
-.op2-hist-chapter + .op2-hist-chapter { border-top: 1px dashed #eee8dc; }
+.op2-hist-chapter + .op2-hist-chapter { border-top: 1px dashed var(--op-border); }
 .op2-hist-ch {
   flex: none;
   display: inline-flex;
@@ -1823,8 +2020,8 @@ html.channel-open #root {
   height: 34px;
   padding: 0 6px;
   border-radius: 9px;
-  background: #1b2433;
-  color: #fff;
+  background: var(--op-strong);
+  color: var(--op-strong-ink);
   font-size: 13.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -1839,17 +2036,17 @@ html.channel-open #root {
   min-width: 42px;
   padding: 0 11px;
   border-radius: 9px;
-  border: 1px solid #e2dccf;
-  background: #f6f3ec;
-  color: #1b2433;
+  border: 1px solid var(--op-border);
+  background: var(--op-surface-2);
+  color: var(--op-text);
   font-size: 13.5px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .op2-hist-ref:active { transform: scale(0.97); }
 .op2-hist-ref:disabled { opacity: 0.45; }
-.op2-hist-ref.is-up { border-color: #38bdf8; background: #e0f2fe; color: #075985; }
-.op2-hist-live { width: 7px; height: 7px; border-radius: 999px; background: #0ea5e9; box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.2); }
+.op2-hist-ref.is-up { border-color: var(--op-info-border); background: var(--op-info-soft); color: var(--op-info-text); }
+.op2-hist-live { width: 7px; height: 7px; border-radius: 999px; background: var(--op-info); box-shadow: 0 0 0 3px color-mix(in srgb, var(--op-info) 22%, transparent); }
 /* Where the next reference starts: a row of its own at the foot of the card.
    The book (solid) starts a new chapter; each chapter (outlined) adds another
    verse to it. */
@@ -1859,8 +2056,8 @@ html.channel-open #root {
   align-items: center;
   gap: 6px;
   padding: 7px 10px 9px 12px;
-  border-top: 1px solid #f1ece2;
-  background: #fdfbf6;
+  border-top: 1px solid var(--op-border);
+  background: var(--op-panel);
 }
 .op2-hist-add {
   flex: none;
@@ -1870,16 +2067,16 @@ html.channel-open #root {
   min-height: 32px;
   padding: 0 10px 0 8px;
   border-radius: 9px;
-  border: 1px solid #ecd9a8;
-  background: #fff;
-  color: #a16207;
+  border: 1px solid color-mix(in srgb, var(--op-accent) 40%, transparent);
+  background: var(--op-surface);
+  color: var(--op-accent-text);
   font-size: 12.5px;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
-.op2-hist-add.is-book { border-color: #f1d9a0; background: #fdf0cc; }
+.op2-hist-add.is-book { border-color: color-mix(in srgb, var(--op-accent) 45%, transparent); background: var(--op-accent-soft); }
 .op2-hist-add:active { transform: scale(0.96); }
-.op2-hist-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 12px; text-align: center; color: #a0a4ad; }
+.op2-hist-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 12px; text-align: center; color: var(--op-faint); }
 .op2-hist-empty p { font-size: 13px; line-height: 1.5; max-width: 22rem; }
 
 /* What is up, taking whatever height the controls leave. */
@@ -1977,7 +2174,7 @@ html.channel-open #root {
    pointer-events:none so it can never eat a tap meant for the deck. */
 
 .op2-flash { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; pointer-events: none; }
-.op2-flash span { font-size: 42vw; font-weight: 900; color: rgba(255, 255, 255, 0.1); line-height: 1; }
+.op2-flash span { font-size: 42vw; font-weight: 900; color: color-mix(in srgb, var(--op-text) 12%, transparent); line-height: 1; }
 @media (min-width: 640px) { .op2-flash span { font-size: 220px; } }
 
 /* ---- confidence card content: the slide's text auto-fit UPRIGHT to the card
@@ -2119,7 +2316,96 @@ html.channel-open #root {
 }
 
 /* ---- operator: the connect screen ----
-   The same night-sky ground and surfaces as the service phone it leads to. */
-.op2-connect { background: radial-gradient(120% 60% at 50% -10%, #142039 0%, #070a11 62%); }
-.op2-connect-card { border: 1px solid rgba(255, 255, 255, 0.08); background: linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.03)); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 26px rgba(0, 0, 0, 0.3); }
-.op2-connect-panel { border: 1px solid rgba(255, 255, 255, 0.09); background: linear-gradient(180deg, rgba(22, 30, 46, 0.92), rgba(15, 21, 34, 0.92)); box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 24px 60px rgba(0, 0, 0, 0.45); }
+   The same ground, surfaces and accent as the phone it leads to, from the same
+   tokens. Layout is Tailwind in Remote.tsx; every colour is here. The class
+   names are opc-*, never a bare word: a custom class named like a Tailwind
+   utility gets that utility's rule as well. */
+.op2-connect { min-height: 100dvh; }
+.op2-connect-card { border: 1px solid var(--op-border); background: var(--op-surface); box-shadow: var(--op-shadow); color: var(--op-text); }
+.op2-connect-panel { border: 1px solid var(--op-border-strong); background: var(--op-surface); box-shadow: var(--op-shadow), 0 24px 60px rgba(0, 0, 0, 0.18); }
+.opc-eyebrow { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.18em; color: var(--op-accent-text); }
+.opc-title { font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; color: var(--op-text); }
+.opc-sub, .opc-muted { color: var(--op-muted); }
+.opc-sub { font-size: 13px; }
+.opc-faint { color: var(--op-faint); }
+.opc-label { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.14em; color: var(--op-faint); }
+.opc-field { font-size: 13px; font-weight: 700; color: var(--op-muted); }
+.opc-count { padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; background: var(--op-surface-2); color: var(--op-muted); }
+.opc-skel { border: 1px solid var(--op-border); background: var(--op-surface-2); }
+.opc-empty { border: 1px solid var(--op-border); background: var(--op-surface); color: var(--op-text); }
+.opc-tile { background: var(--op-surface-2); color: var(--op-muted); }
+.opc-tile.is-live { background: var(--op-live-soft); color: var(--op-live-icon); }
+.opc-tile.is-wait { background: var(--op-accent-soft); color: var(--op-accent-text); }
+.opc-state.is-live { color: var(--op-live-icon); }
+.opc-state.is-wait { color: var(--op-accent-text); }
+.opc-state i { display: inline-block; background: currentColor; }
+.opc-back { color: var(--op-muted); }
+.opc-seat { border-color: var(--op-border); background: var(--op-surface-2); color: var(--op-text); }
+.opc-seat.is-on { border-color: var(--op-accent); background: var(--op-accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--op-accent) 16%, transparent); }
+.opc-seat-tile { background: var(--op-surface); color: var(--op-muted); border: 1px solid var(--op-border); }
+.opc-seat.is-on .opc-seat-tile { background: var(--op-accent); color: var(--op-accent-ink); border-color: transparent; }
+.opc-seat-check { background: var(--op-accent); color: var(--op-accent-ink); }
+.opc-pin { border-color: var(--op-border-strong); background: var(--op-panel); color: var(--op-text); outline: none; }
+.opc-pin::placeholder { color: var(--op-faint); opacity: 0.6; }
+.opc-pin:focus { border-color: var(--op-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--op-accent) 18%, transparent); }
+.opc-pin.is-error { border-color: var(--op-live); }
+.opc-error { background: var(--op-live-soft); color: var(--op-live-text); }
+.opc-go { background: linear-gradient(180deg, var(--op-accent-2), var(--op-accent)); color: var(--op-accent-ink); box-shadow: 0 8px 22px var(--op-accent-glow); }
+.opc-spin { border-color: color-mix(in srgb, var(--op-accent-ink) 30%, transparent); border-top-color: var(--op-accent-ink); }
+.opc-foot { color: var(--op-faint); }
+.opc-foot b { color: var(--op-muted); }
+
+/* ---- operator: the Appearance sheet ----
+   Rides the order-of-service drawer (.op2-drawer); only its contents are new. */
+.op2-look-body { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 6px 14px 28px; }
+.op2-look-h { margin: 16px 4px 8px; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.14em; color: var(--op-faint); }
+.op2-look-sub { display: flex; align-items: center; gap: 6px; margin: 14px 4px 8px; font-size: 12.5px; font-weight: 700; color: var(--op-muted); }
+.op2-look-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.op2-look-mode,
+.op2-look-theme,
+.op2-look-iconrow {
+  position: relative; text-align: left; color: var(--op-text);
+  border: 1px solid var(--op-border); background: var(--op-surface-2); border-radius: calc(var(--op-radius) - 2px);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+}
+.op2-look-mode:active, .op2-look-theme:active, .op2-look-iconrow:active { transform: scale(0.98); }
+.op2-look-mode.is-on,
+.op2-look-theme.is-on,
+.op2-look-iconrow.is-on { border-color: var(--op-accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--op-accent) 18%, transparent); }
+.op2-look-mode { display: flex; align-items: center; gap: 10px; padding: 10px 28px 10px 10px; }
+.op2-look-mode-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 9px; background: var(--op-surface); color: var(--op-muted); border: 1px solid var(--op-border); }
+.op2-look-mode.is-on .op2-look-mode-icon { background: var(--op-accent); color: var(--op-accent-ink); border-color: transparent; }
+.op2-look-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.op2-look-name { font-size: 13.5px; font-weight: 700; color: var(--op-text); }
+.op2-look-hint { font-size: 11.5px; line-height: 1.35; color: var(--op-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.op2-look-check { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 999px; background: var(--op-accent); color: var(--op-accent-ink); }
+.op2-look-mode .op2-look-check { position: absolute; top: 6px; right: 6px; }
+.op2-look-themes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.op2-look-theme { display: flex; flex-direction: column; gap: 2px; padding: 6px 6px 8px; }
+.op2-look-theme-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 4px 2px 0; }
+.op2-look-theme .op2-look-hint { padding: 0 2px; white-space: normal; }
+/* The miniature: a header strip, the two cards and the Next button, drawn in
+   the theme's own colours so the tile is the screen at a glance. */
+.op2-look-mini { display: flex; flex-direction: column; gap: 4px; aspect-ratio: 16 / 10; padding: 5px; border-radius: 8px; border: 1px solid; overflow: hidden; }
+.op2-look-mini-head { display: flex; align-items: center; gap: 3px; height: 6px; }
+.op2-look-mini-head i { width: 9px; height: 5px; border-radius: 3px; }
+.op2-look-mini-head b { width: 22px; height: 3px; border-radius: 2px; }
+.op2-look-mini-head em { margin-left: auto; width: 14px; height: 6px; border-radius: 2px; border: 1px solid; }
+.op2-look-mini-deck { display: flex; flex: 1; gap: 3px; min-height: 0; }
+.op2-look-mini-card { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; flex: 2; border-radius: 3px; border: 1px solid; background: #000; }
+.op2-look-mini-card b { display: block; width: 60%; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.8); }
+.op2-look-mini-card b + b { width: 45%; }
+.op2-look-mini-card.is-next { flex: 1; opacity: 0.85; }
+.op2-look-mini-side { display: flex; flex-direction: column; gap: 3px; flex: 1; }
+.op2-look-mini-go { height: 6px; border-radius: 2px; }
+.op2-look-icons { display: flex; flex-direction: column; gap: 8px; }
+.op2-look-iconrow { display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.op2-look-sample { display: inline-flex; gap: 9px; color: var(--op-text); }
+.op2-look-iconrow.is-on .op2-look-sample { color: var(--op-accent-text); }
+.op2-look-radio { flex: none; width: 18px; height: 18px; border-radius: 999px; border: 2px solid var(--op-border-strong); }
+.op2-look-iconrow.is-on .op2-look-radio { border: 5px solid var(--op-accent); }
+/* The connect screen is upright (it is not turned like the phones), so its
+   drawer takes most of the width. Scoped to it: a media query cannot be used,
+   because on a turned phone the viewport is narrow while the frame is wide. */
+.op2-connect .op2-drawer { width: min(92%, 420px); min-width: 0; }
+.op2-connect .op2-look-modes { grid-template-columns: 1fr; }
