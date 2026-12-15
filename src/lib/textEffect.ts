@@ -9,8 +9,8 @@ import type { Theme } from './relay'
  */
 export const outlineOn = (theme?: Theme | null): boolean => theme?.outline !== false
 
-/** ' outline', ' shadow' or '' — appended to a text element's className. */
+/** ' fx-outline', ' fx-shadow' or '' — appended to a text element's className. */
 export function textEffectClass(theme?: Theme | null): string {
-  if (outlineOn(theme)) return ' outline'
-  return theme?.shadow !== false ? ' shadow' : ''
+  if (outlineOn(theme)) return ' fx-outline'
+  return theme?.shadow !== false ? ' fx-shadow' : ''
 }

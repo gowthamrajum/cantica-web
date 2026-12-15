@@ -39,6 +39,8 @@ export type IconName =
   | 'broadcast'
   | 'grip'
   | 'copy'
+  | 'list'
+  | 'power'
   | 'bell'
   | 'next'
   | 'present'
@@ -280,6 +282,13 @@ const PATHS: Record<IconName, JSX.Element> = {
     <>
       <rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.2" />
       <path d="M15.5 5.4A2.2 2.2 0 0 0 13.4 4H6.2A2.2 2.2 0 0 0 4 6.2v7.2a2.2 2.2 0 0 0 1.4 2.1" />
+    </>
+  ),
+  list: <path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />,
+  power: (
+    <>
+      <path d="M12 3.5v8" />
+      <path d="M7.1 6.6a7.5 7.5 0 1 0 9.8 0" />
     </>
   )
 }

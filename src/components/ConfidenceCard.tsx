@@ -17,7 +17,17 @@ const CAPTION_H = 26
 /** Below this the reference eats more than a third of the card. */
 const CAPTION_MIN_CARD = 80
 
-export function ConfidenceCard({ state }: { state: LiveState | null }): JSX.Element {
+export function ConfidenceCard({
+  state,
+  /**
+   * Room kept clear at the top for the card's label chip ("Current", "Next").
+   * The words are fitted to what is left, so the chip never sits on a line.
+   */
+  reserveTop = 0
+}: {
+  state: LiveState | null
+  reserveTop?: number
+}): JSX.Element {
   const [, setTick] = useState(0)
   const slide = state?.slide
   const timer = isTimer(slide)
@@ -71,7 +81,7 @@ export function ConfidenceCard({ state }: { state: LiveState | null }): JSX.Elem
     const txt = textRef.current
     if (!box || !txt || hidden || lines.length === 0) return
     const fit = (): void => {
-      const h = box.clientHeight
+      const h = Math.max(0, box.clientHeight - reserveTop)
       // Drives showCaption above. Only ever set to a value the box really has,
       // so it settles after one pass instead of chasing itself.
       setCardH((prev) => (prev === h ? prev : h))
@@ -81,7 +91,7 @@ export function ConfidenceCard({ state }: { state: LiveState | null }): JSX.Elem
       if (availW <= 0 || availH <= 0) return
       txt.style.width = `${availW}px`
       let lo = 9
-      let hi = box.clientHeight * 0.6
+      let hi = h * 0.6
       let best = lo
       for (let i = 0; i < 16; i++) {
         const mid = (lo + hi) / 2
@@ -100,7 +110,7 @@ export function ConfidenceCard({ state }: { state: LiveState | null }): JSX.Elem
     const ro = new ResizeObserver(fit)
     ro.observe(box)
     return () => ro.disconnect()
-  }, [fitKey, hidden, lines.length, caption])
+  }, [fitKey, hidden, lines.length, caption, reserveTop])
 
   return (
     <div ref={boxRef} className="conf-card">
@@ -120,7 +130,7 @@ export function ConfidenceCard({ state }: { state: LiveState | null }): JSX.Elem
       {hidden ? (
         <div className="conf-empty">{stateLabel(state)}</div>
       ) : (
-        <div className="conf-inner">
+        <div className="conf-inner" style={reserveTop ? { top: reserveTop } : undefined}>
           <div
             ref={textRef}
             className={`conf-text${theme?.uppercase ? ' upper' : ''}${textEffectClass(theme)}`}
@@ -134,7 +144,7 @@ export function ConfidenceCard({ state }: { state: LiveState | null }): JSX.Elem
           </div>
           {showCaption && (
             <div
-              className={`conf-caption${theme?.outline !== false ? ' outline' : ''}`}
+              className={`conf-caption${theme?.outline !== false ? ' fx-outline' : ''}`}
               style={{ color: theme?.captionColor || '#ffd27f' }}
             >
               {caption}

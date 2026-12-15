@@ -134,9 +134,9 @@ export function Stage({ state, standbyName = 'Telugu Community Church' }: { stat
       ) : (
         <div className={`stage-content${qrOn ? ' has-qr' : ''}`}>
           <div className="stage-text-wrap">
-            {heading && <div className={`stage-heading${outlineOn(theme) ? ' outline' : ''}`}>{heading}</div>}
+            {heading && <div className={`stage-heading${outlineOn(theme) ? ' fx-outline' : ''}`}>{heading}</div>}
             {timer && (
-              <div className={`stage-lyrics${textEffectClass(theme) || ' shadow'}`} style={{ fontSize: sizeFor(1, scale * 1.6) }}>
+              <div className={`stage-lyrics${textEffectClass(theme) || ' fx-shadow'}`} style={{ fontSize: sizeFor(1, scale * 1.6) }}>
                 <span className="line">{slide?.kind === 'clock' ? fmtClock() : fmtCountdown(slide?.countdownTo)}</span>
               </div>
             )}
@@ -152,7 +152,7 @@ export function Stage({ state, standbyName = 'Telugu Community Church' }: { stat
               </div>
             )}
             {((caption && !heading) || (timer && slide?.message)) && (
-              <div className={`stage-caption${outlineOn(theme) ? ' outline' : ''}`}>{caption || slide?.message}</div>
+              <div className={`stage-caption${outlineOn(theme) ? ' fx-outline' : ''}`}>{caption || slide?.message}</div>
             )}
           </div>
           {/* A QR is useless on the device displaying it — on a phone this is a

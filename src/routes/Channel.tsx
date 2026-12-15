@@ -38,37 +38,40 @@ export function Channel(): JSX.Element {
   useScreenVars()
 
   const status = liveShowing
-    ? { label: 'LIVE', cls: 'bg-red-500 text-white' }
+    ? { label: 'Live', tone: 'is-live' }
     : connected
-      ? { label: 'WAITING', cls: 'bg-white/15 text-white/70' }
-      : { label: 'CONNECTING', cls: 'bg-white/10 text-white/45' }
+      ? { label: 'Waiting', tone: 'is-standby' }
+      : { label: 'Connecting', tone: 'is-offline' }
 
   return (
     <div className="op2-root">
       <header className="op2-head">
         <div className="op2-headmain">
-          <h1 className="op2-service">{prettyServiceName(state?.name) || 'Live service'}</h1>
+          <span className={`op2-status ${status.tone}`}>
+            <i aria-hidden="true" />
+            {status.label}
+          </span>
+          <h1 className="op2-where">
+            <span className="op2-where-title">{prettyServiceName(state?.name) || 'Live service'}</span>
+          </h1>
         </div>
         <div className="op2-badges">
           {/* Who else is here — on the audience screen, where the number means
               something. The operator's own count is always one. */}
           {!!viewers && viewers > 0 && (
-            <span className="op2-viewers">
-              <Icon name="eye" size={13} />
+            <span className="op2-viewers" title={`${viewers} following`}>
+              <Icon name="eye" size={15} />
               {viewers}
             </span>
           )}
-          <span className={`op2-status ${status.cls}`}>{status.label}</span>
-          <button onClick={() => navigate('/watch')} aria-label="Leave" className="op2-exit">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round">
-              <path d="M6 6l12 12M18 6L6 18" />
-            </svg>
+          <button onClick={() => navigate('/watch')} aria-label="Leave" title="Leave" className="op2-iconbtn">
+            <Icon name="close" size={19} active />
           </button>
         </div>
       </header>
 
       <div className="op2-body">
-        <ConfidenceDeck state={state} emptyNext="" />
+        <ConfidenceDeck state={state} emptyNext="" onAir={liveShowing} />
       </div>
     </div>
   )
