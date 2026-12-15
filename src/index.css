@@ -1769,9 +1769,7 @@ html.channel-open #root {
 /* What is up, taking whatever height the controls leave. */
 .op2-sermon-now { flex: 1; min-height: 70px; }
 
-/* A narrow window (a desktop browser, not a phone — the phone frame is always
-   landscape): controls first, the history under them. */
-/* An upright phone (the sermon phone is never turned) or a narrow window:
+/* A narrow window (a desktop browser — a phone's frame is always landscape):
    controls first, the history under them. The slide is held to a strip here —
    it only has to show that the verse landed — so the history, which is what
    this screen is for between quotes, gets the rest. */
@@ -1842,7 +1840,7 @@ html.channel-open #root {
    viewport so the operator just turns the phone sideways. When the device really
    is landscape (auto-rotate on), this rule stops matching and it renders native. */
 @media (orientation: portrait) and (pointer: coarse) {
-  .op2-root:not(.op2-upright) {
+  .op2-root {
     inset: auto;
     top: 0;
     /* Rotated 90°, so this box's width = screen HEIGHT and height = screen WIDTH.

@@ -859,13 +859,15 @@ function OperatorMirror({
       : { label: 'OFFLINE', cls: isSermon ? 'bg-black/5 text-black/40' : 'bg-white/10 text-white/45' }
 
   return (
-    // The sermon phone is typed on, so it is never turned sideways for the
-    // phone: the keyboard comes up along the physical bottom edge, and on a
-    // turned frame that put it beside the field instead of under it.
-    // …and it is light: the sermon phone is read and typed on at arm's length
-    // in a lit hall, where the service phone's dark screen is for the back of a
-    // dim room watching the slides.
-    <div className={`op2-root${isSermon ? ' op2-upright op2-light' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
+    // Both phones are landscape, even under a rotation lock (see the
+    // force-landscape rule in index.css). The sermon phone was once kept
+    // upright because the keyboard rises along the physical bottom edge, which
+    // on a turned frame is beside the field rather than under it; landscape
+    // was chosen anyway, so the operator never has to turn auto-rotate on.
+    // It is light: the sermon phone is read and typed on at arm's length in a
+    // lit hall, where the service phone's dark screen is for the back of a dim
+    // room watching the slides.
+    <div className={`op2-root${isSermon ? ' op2-light' : ''}`} onTouchStart={onTouchStart} onTouchEnd={onTouchEnd}>
       <header className="op2-head">
         <div className="op2-headmain">
           <h1 className="op2-service">{prettyServiceName(state?.name || conn.label) || 'Live service'}</h1>
