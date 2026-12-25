@@ -1499,7 +1499,9 @@ export function Build(): JSX.Element {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="list-title block">{sec.label}</span>
-                  <span className="list-sub block truncate">{bg ? bgName(bg) : 'Same as the service'}</span>
+                  <span className="list-sub block truncate">
+                    {bg ? bgName(bg) : sec.clip ? 'The usual video' : 'Same as the service'}
+                  </span>
                 </span>
                 <Icon name="chevron" size={17} className="list-chev" />
               </button>
@@ -2042,9 +2044,32 @@ export function Build(): JSX.Element {
         }
         hint={
           bgFor && 'section' in bgFor
-            ? `Behind ${SECTIONS.find((x) => x.id === bgFor.section)?.hint ?? 'this card'}. Cantica shows it on Sunday.`
-            : 'Behind every slide of this part. Cantica shows it on Sunday.'
+            ? (() => {
+                const sec = SECTIONS.find((x) => x.id === bgFor.section)
+                return sec?.clip
+                  ? `Plays instead of ${sec.hint}. Leave it on the default for the usual one.`
+                  : `Behind ${sec?.hint ?? 'this card'}. A video holds still here — motion plays behind songs only.`
+              })()
+            : picks[(bgFor as { row: number } | null)?.row ?? -1]?.type === 'song'
+              ? 'Behind every slide of this song. Cantica shows it on Sunday.'
+              : 'Behind every slide of this reading. A video holds still here — motion plays behind songs only.'
         }
+        use={
+          bgFor === null
+            ? undefined
+            : 'row' in bgFor
+              ? picks[bgFor.row]?.type === 'song'
+                ? 'songs'
+                : 'sermon'
+              : bgFor.section === 'worship'
+                ? 'worship'
+                : bgFor.section === 'sermon'
+                  ? 'sermon'
+                  : SECTIONS.find((x) => x.id === bgFor.section)?.clip
+                    ? 'welcome'
+                    : 'cards'
+        }
+        noneLabel={bgFor && 'section' in bgFor && SECTIONS.find((x) => x.id === bgFor.section)?.clip ? 'The usual video' : undefined}
         current={
           bgFor === null
             ? undefined

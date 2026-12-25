@@ -35,3 +35,29 @@ export function suggestTags(name: string): string[] {
 export function cleanTag(t: string): string {
   return t.trim().toLowerCase().replace(/^#+/, '').replace(/\s+/g, ' ').slice(0, 24)
 }
+
+/**
+ * What a background is FOR — the library's groups. Kept as tags ("use:songs")
+ * so the relay needs nothing new, and prefixed so they never mix with the
+ * descriptive tags above ("worship" the mood is not "use:worship" the card).
+ * A background can be in more than one group.
+ */
+export type UseId = 'welcome' | 'worship' | 'songs' | 'sermon' | 'cards'
+export const USES: { id: UseId; label: string; hint: string }[] = [
+  { id: 'welcome', label: 'Welcome', hint: 'Welcome, Sunday School and Thank You videos' },
+  { id: 'worship', label: 'Praise & Worship', hint: 'the cards around the worship songs' },
+  { id: 'songs', label: 'Songs', hint: 'behind song lyrics' },
+  { id: 'sermon', label: 'Sermon', hint: 'the sermon and Bible readings' },
+  { id: 'cards', label: 'Other cards', hint: 'clock, communion, offerings, benediction, announcements' }
+]
+export const useTag = (u: UseId): string => `use:${u}`
+export const isUseTag = (t: string): boolean => t.startsWith('use:')
+export const usesOf = (tags?: string[]): UseId[] => USES.filter((u) => tags?.includes(useTag(u.id))).map((u) => u.id)
+/** The descriptive tags alone, for showing and filtering. */
+export const plainTags = (tags?: string[]): string[] => (tags ?? []).filter((t) => !isUseTag(t))
+/** Tags with these groups set — group tags first, so the relay's cap of 12
+ *  never drops one. */
+export const withUses = (tags: string[] | undefined, uses: UseId[]): string[] => [
+  ...uses.map(useTag),
+  ...plainTags(tags)
+]

@@ -3,6 +3,7 @@ import { Sheet } from './Sheet'
 import { Icon } from './Icons'
 import { listBackgrounds, type LibraryBackground } from '../../lib/relay'
 import type { ChosenBackground } from '../../lib/buildService'
+import { USES, usesOf, type UseId } from '../../lib/bgTags'
 
 /** Fetched once per visit: every row's picker shows the same library. */
 let cached: Promise<LibraryBackground[] | null> | null = null
@@ -31,6 +32,8 @@ export function BackgroundSheet({
   title,
   hint,
   current,
+  noneLabel,
+  use,
   onPick,
   onClose
 }: {
@@ -38,24 +41,38 @@ export function BackgroundSheet({
   title: string
   hint?: string
   current?: ChosenBackground
+  /** What "none" means here, when it isn't the service's background. */
+  noneLabel?: string
+  /** The library group that fits what is being set — the picker opens on it. */
+  use?: UseId
   onPick: (bg: ChosenBackground | undefined) => void
   onClose: () => void
 }): JSX.Element {
   const [list, setList] = useState<LibraryBackground[] | null | undefined>(undefined)
   const [query, setQuery] = useState('')
+  const [group, setGroup] = useState<UseId | 'all'>('all')
 
   useEffect(() => {
     if (!open) return
     setQuery('')
     let live = true
-    void library().then((l) => live && setList(l))
+    void library().then((l) => {
+      if (!live) return
+      setList(l)
+      // Open on the group that fits, unless nothing has been put in it yet.
+      setGroup(use && (l ?? []).some((b) => usesOf(b.tags).includes(use)) ? use : 'all')
+    })
     return () => {
       live = false
     }
-  }, [open])
+  }, [open, use])
 
   const q = query.trim().toLowerCase()
+  const inGroup = (b: LibraryBackground, g: UseId | 'all'): boolean => g === 'all' || usesOf(b.tags).includes(g)
+  const groups = USES.map((u) => ({ ...u, n: (list ?? []).filter((b) => inGroup(b, u.id)).length })).filter((g) => g.n)
   const shown = (list ?? []).filter(
+    (b) => inGroup(b, group)
+  ).filter(
     (b) => !q || b.name.toLowerCase().includes(q) || (b.tags ?? []).some((t) => t.includes(q))
   )
   const pick = (bg: ChosenBackground | undefined): void => {
@@ -69,12 +86,31 @@ export function BackgroundSheet({
       <div className="list-group mt-1">
         <button className="list-row w-full text-left" onClick={() => pick(undefined)}>
           <span className="min-w-0 flex-1">
-            <span className="list-title block">Same as the service</span>
-            <span className="list-sub block">No background of its own</span>
+            <span className="list-title block">{noneLabel ?? 'Same as the service'}</span>
+            <span className="list-sub block">{noneLabel ? 'Whatever Cantica would play' : 'No background of its own'}</span>
           </span>
           {!current && <Icon name="check" size={18} strokeWidth={2.4} className="flex-none text-gold-600" />}
         </button>
       </div>
+
+      {groups.length > 0 && (
+        <div className="flex gap-1.5 overflow-x-auto px-[var(--gutter)] pt-3 pb-0.5">
+          {[...groups.map((g) => ({ id: g.id as UseId | 'all', label: g.label, n: g.n })), { id: 'all' as const, label: 'All', n: list?.length ?? 0 }].map(
+            (g) => (
+              <button
+                key={g.id}
+                className={`flex-none rounded-full border px-3 py-1.5 text-[13px] font-semibold ${
+                  group === g.id ? 'border-navy-700 bg-navy-700 text-white' : 'border-line bg-card text-ink'
+                }`}
+                aria-pressed={group === g.id}
+                onClick={() => setGroup(g.id)}
+              >
+                {g.label} <span className="opacity-60">{g.n}</span>
+              </button>
+            )
+          )}
+        </div>
+      )}
 
       <div className="px-[var(--gutter)] pt-3">
         <input

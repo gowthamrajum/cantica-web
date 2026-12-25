@@ -44,16 +44,30 @@ export type ChosenBackground = SlideBackground & { name?: string }
  *
  * The ids are the presenter's: it matches them to its cards by title.
  */
-export type SectionId = 'worship' | 'clock' | 'sermon' | 'communion' | 'offerings' | 'benediction' | 'announcements'
+export type SectionId =
+  | 'welcome'
+  | 'clock'
+  | 'worship'
+  | 'sundayschool'
+  | 'sermon'
+  | 'communion'
+  | 'offerings'
+  | 'benediction'
+  | 'announcements'
+  | 'thankyou'
 export type SectionBackgrounds = Partial<Record<SectionId, ChosenBackground>>
-export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
-  { id: 'worship', label: 'Praise & Worship', hint: 'the cards before and after the worship songs' },
+/** In service order. The three clips take the choice as the video itself. */
+export const SECTIONS: { id: SectionId; label: string; hint: string; clip?: boolean }[] = [
+  { id: 'welcome', label: 'Welcome', hint: 'the welcome video at the start', clip: true },
   { id: 'clock', label: 'Clock', hint: 'the countdown before the service' },
+  { id: 'worship', label: 'Praise & Worship', hint: 'the cards before and after the worship songs' },
+  { id: 'sundayschool', label: 'Sunday School', hint: 'the Sunday School video', clip: true },
   { id: 'sermon', label: 'Sermon', hint: 'the sermon card' },
   { id: 'communion', label: 'Communion', hint: 'the communion card' },
   { id: 'offerings', label: 'Offerings', hint: 'the offerings card' },
   { id: 'benediction', label: 'Benediction', hint: 'the closing blessing' },
-  { id: 'announcements', label: 'Announcements', hint: 'the announcements card' }
+  { id: 'announcements', label: 'Announcements', hint: 'the announcements card' },
+  { id: 'thankyou', label: 'Thank You', hint: 'the closing thank-you video', clip: true }
 ]
 
 /** Only the sections that carry a usable background, in a fresh object. */

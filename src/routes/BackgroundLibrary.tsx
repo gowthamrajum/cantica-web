@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Screen, Section } from '../components/app/Screen'
 import { Icon } from '../components/app/Icons'
 import { uploadMedia } from '../lib/mediaUpload'
-import { cleanTag, suggestTags } from '../lib/bgTags'
+import { cleanTag, plainTags, suggestTags, USES, usesOf, useTag, withUses, type UseId } from '../lib/bgTags'
 import {
   addBackground,
   checkAdminPin,
@@ -67,20 +67,31 @@ export function BackgroundLibrary(): JSX.Element {
   const [batchTags, setBatchTags] = useState('')
   const [query, setQuery] = useState('')
   const [tagFilter, setTagFilter] = useState<string | null>(null)
+  /** Which group is shown: one of USES, 'none' for the ones not sorted yet. */
+  const [useFilter, setUseFilter] = useState<UseId | 'none' | null>(null)
+  /** Groups for the next batch of uploads. */
+  const [batchUses, setBatchUses] = useState<UseId[]>([])
   /** The card whose "+ tag" box is open, and what is being typed in it. */
   const [tagging, setTagging] = useState<{ id: number; text: string } | null>(null)
 
   /** Every tag in the library, most used first — offered while typing. */
   const allTags = (() => {
     const n = new Map<string, number>()
-    for (const b of list ?? []) for (const t of b.tags ?? []) n.set(t, (n.get(t) ?? 0) + 1)
+    for (const b of list ?? []) for (const t of plainTags(b.tags)) n.set(t, (n.get(t) ?? 0) + 1)
     return [...n.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   })()
   const shown = (list ?? []).filter((b) => {
+    if (useFilter === 'none' && usesOf(b.tags).length) return false
+    if (useFilter && useFilter !== 'none' && !(b.tags ?? []).includes(useTag(useFilter))) return false
     if (tagFilter && !(b.tags ?? []).includes(tagFilter)) return false
     const q = query.trim().toLowerCase().replace(/^#/, '')
     return !q || b.name.toLowerCase().includes(q) || (b.tags ?? []).some((t) => t.includes(q))
   })
+
+  const toggleUse = (b: LibraryBackground, u: UseId): Promise<void> => {
+    const now = usesOf(b.tags)
+    return setTags(b, withUses(b.tags, now.includes(u) ? now.filter((x) => x !== u) : [...now, u]))
+  }
 
   const setTags = async (b: LibraryBackground, tags: string[]): Promise<void> => {
     const r = await updateBackground(pin, b.id, { tags })
@@ -161,7 +172,7 @@ export function BackgroundLibrary(): JSX.Element {
         continue
       }
       // What the name says it is, plus whatever was typed for this batch.
-      const tags = [...new Set([...suggestTags(name), ...batchTags.split(',').map(cleanTag).filter(Boolean)])]
+      const tags = withUses([...new Set([...suggestTags(name), ...batchTags.split(',').map(cleanTag).filter(Boolean)])], batchUses)
       const reg = await addBackground(pin, { name, url: up.url, kind: 'video', bytes: file.size, tags })
       if (!reg.ok) {
         failed.push(`${name}: ${reg.message}`)
@@ -272,6 +283,24 @@ export function BackgroundLibrary(): JSX.Element {
             list="bg-tag-options"
             aria-label="Tags for the next uploads"
           />
+          <span className="list-label mt-3 block">These uploads are for</span>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {USES.map((u) => {
+              const on = batchUses.includes(u.id)
+              return (
+                <button
+                  key={u.id}
+                  className={`rounded-full border px-2.5 py-1 text-[12.5px] font-semibold ${
+                    on ? 'border-gold-500 bg-gold-100 text-gold-700' : 'border-line bg-card text-ink'
+                  }`}
+                  aria-pressed={on}
+                  onClick={() => setBatchUses((x) => (on ? x.filter((y) => y !== u.id) : [...x, u.id]))}
+                >
+                  {u.label}
+                </button>
+              )
+            })}
+          </div>
           <p className="mt-1 text-[12.5px] text-ink-muted">
             Tags are also suggested from each file’s name (“Christmas Candlelight …” → christmas, candles).
           </p>
@@ -293,6 +322,25 @@ export function BackgroundLibrary(): JSX.Element {
           <p className="px-[var(--gutter)] text-[15px] text-ink-muted">Nothing yet — add the first one above.</p>
         ) : (
           <>
+            {/* The groups: what each background is for. The Service Builder's
+                picker opens on the group that fits what is being set. */}
+            <div className="mb-3 flex gap-1.5 overflow-x-auto px-[var(--gutter)] pb-1">
+              {[
+                { id: null, label: 'All', n: list.length },
+                ...USES.map((u) => ({ id: u.id, label: u.label, n: list.filter((b) => usesOf(b.tags).includes(u.id)).length })),
+                { id: 'none' as const, label: 'Not sorted', n: list.filter((b) => !usesOf(b.tags).length).length }
+              ].map((g) => (
+                <button
+                  key={g.id ?? 'all'}
+                  className={`flex-none rounded-full border px-3 py-1.5 text-[13px] font-semibold ${
+                    useFilter === g.id ? 'border-navy-700 bg-navy-700 text-white' : 'border-line bg-card text-ink'
+                  }`}
+                  onClick={() => setUseFilter(g.id)}
+                >
+                  {g.label} <span className="opacity-60">{g.n}</span>
+                </button>
+              ))}
+            </div>
             {/* Find one: by name or tag, or by tapping a tag. */}
             <div className="mb-3 px-[var(--gutter)]">
               <input
@@ -347,10 +395,29 @@ export function BackgroundLibrary(): JSX.Element {
                       <Icon name="close" size={16} />
                     </button>
                   </div>
+                  {/* What it is for: tap to put it in a group or take it out. */}
+                  <div className="flex flex-wrap gap-1 px-2.5 pb-2">
+                    {USES.map((u) => {
+                      const on = usesOf(b.tags).includes(u.id)
+                      return (
+                        <button
+                          key={u.id}
+                          className={`rounded-full border px-2 py-0.5 text-[11.5px] font-semibold ${
+                            on ? 'border-gold-500 bg-gold-100 text-gold-700' : 'border-dashed border-line text-ink-muted'
+                          }`}
+                          aria-pressed={on}
+                          title={u.hint}
+                          onClick={() => void toggleUse(b, u.id)}
+                        >
+                          {u.label}
+                        </button>
+                      )
+                    })}
+                  </div>
                   {/* Tags: tap × to drop one, + to add one (the library's own
                     tags are offered, so "christmas" doesn't become "xmas"). */}
                   <div className="flex flex-wrap items-center gap-1 px-2.5 pb-2.5">
-                    {(b.tags ?? []).map((t) => (
+                    {plainTags(b.tags).map((t) => (
                       <span
                         key={t}
                         className="inline-flex items-center gap-0.5 rounded-full bg-line/60 py-0.5 pl-2 pr-1 text-[11.5px] text-ink"
