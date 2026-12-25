@@ -1492,7 +1492,9 @@ export function Build(): JSX.Element {
                   onClick={() => disc.toggle(p.key)}
                   aria-expanded={disc.isOpen(p.key)}
                 >
-                  <span className="min-w-0 flex-1">
+                  {/* Room on the right for the drag handle, which sits over the
+                      row rather than in it — a long title ran under it. */}
+                  <span className="min-w-0 flex-1 pr-11">
                     <span className="list-title block truncate">
                       {i + 1}. {labelOf(p)}
                     </span>

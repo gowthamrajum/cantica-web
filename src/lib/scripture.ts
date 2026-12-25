@@ -64,22 +64,34 @@ export function resolveScripturePart(
   }
 }
 
-/** "3", "3:16" or "3:16-21": the chapter-and-verse half of a passage's name. */
-function chapterRef(part: ScripturePart): string {
-  const nums = part.verses.map((v) => v.verse)
-  if (part.whole || !nums.length) return String(part.chapter)
-  const lo = Math.min(...nums)
-  const hi = Math.max(...nums)
-  return lo === hi ? `${part.chapter}:${lo}` : `${part.chapter}:${lo}-${hi}`
+/** "16" or "16-21": a range's verses. */
+const versesOf = (r: ScriptureRange): string => (r.to == null || r.to === r.from ? `${r.from}` : `${r.from}-${r.to}`)
+
+/**
+ * "John 3:16-21; Romans 8:28, 31-32" — passages as a reading names them.
+ * Ranges from the same chapter, one after another, share its name, the way
+ * anyone would write them; a whole chapter is just "Romans 8".
+ */
+export function formatPassages(ranges: ScriptureRange[], name: (book: string) => string = (b) => b): string {
+  const out: string[] = []
+  let prev: ScriptureRange | null = null
+  for (const r of ranges) {
+    const ranged = r.from != null
+    if (ranged && prev?.from != null && prev.book === r.book && prev.chapter === r.chapter) {
+      out[out.length - 1] += `, ${versesOf(r)}`
+    } else {
+      out.push(`${name(r.book)} ${r.chapter}${ranged ? `:${versesOf(r)}` : ''}`)
+    }
+    prev = r
+  }
+  return out.join('; ')
 }
 
 /** "John 3:16-21; Romans 5:8" — the reading's title, in English. */
-export const scriptureLabel = (parts: ScripturePart[]): string =>
-  parts.map((p) => `${p.book} ${chapterRef(p)}`).join('; ')
+export const scriptureLabel = (parts: ScripturePart[]): string => formatPassages(parts.map(scriptureRangeOf))
 
 /** The same, with the Telugu book names the congregation reads. */
-const scriptureLabelTe = (parts: ScripturePart[]): string =>
-  parts.map((p) => `${teBook(p.book)} ${chapterRef(p)}`).join('; ')
+const scriptureLabelTe = (parts: ScripturePart[]): string => formatPassages(parts.map(scriptureRangeOf), teBook)
 
 /** The range a part was resolved from, for saving and re-editing. */
 export function scriptureRangeOf(part: ScripturePart): ScriptureRange {
@@ -135,15 +147,26 @@ export function scriptureToItems(parts: ScripturePart[], lang: ServiceLang = 'bo
   ]
 }
 
-/** "John 3:16-21" → its range, against the bible's book list; null if it isn't one. */
+/**
+ * A reading's title back into its ranges, against the bible's book list; null
+ * if it isn't one. Reads what formatPassages writes, "Romans 8:28, 31-32"
+ * included.
+ */
 const PASSAGE = /^(.+?)\s+(\d{1,3})(?:\s*:\s*(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?)?$/
+const MORE = /^(\d{1,3})(?:\s*[-–—]\s*(\d{1,3}))?$/
 export function parseScriptureTitle(title: string, books: string[]): ScriptureRange[] | null {
   const out: ScriptureRange[] = []
   for (const piece of title.split(';')) {
-    const m = PASSAGE.exec(piece.trim())
+    const [head, ...rest] = piece.split(',')
+    const m = PASSAGE.exec(head.trim())
     if (!m || !books.includes(m[1])) return null
     const from = m[3] ? Number(m[3]) : undefined
     out.push({ book: m[1], chapter: Number(m[2]), from, to: m[4] ? Number(m[4]) : from })
+    for (const more of rest) {
+      const n = MORE.exec(more.trim())
+      if (!n || from == null) return null
+      out.push({ book: m[1], chapter: Number(m[2]), from: Number(n[1]), to: n[2] ? Number(n[2]) : Number(n[1]) })
+    }
   }
   return out.length ? out : null
 }

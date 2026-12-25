@@ -64,7 +64,9 @@ const ALIASES: Record<string, string> = {
   rev: 'Revelation', re: 'Revelation', ps: 'Psalms', psa: 'Psalms', psalm: 'Psalms',
   pro: 'Proverbs', prov: 'Proverbs', isa: 'Isaiah', is: 'Isaiah',
   gen: 'Genesis', ge: 'Genesis', ex: 'Exodus', exo: 'Exodus', deut: 'Deuteronomy',
-  jer: 'Jeremiah', eze: 'Ezekiel', dan: 'Daniel', gal: 'Galatians'
+  jer: 'Jeremiah', eze: 'Ezekiel', dan: 'Daniel', gal: 'Galatians',
+  // Most English bibles call it this; the Telugu one files it as Song of Songs.
+  songofsolomon: 'Song of Songs', sos: 'Song of Songs', canticles: 'Song of Songs'
 }
 
 const norm = (s: string): string => s.toLowerCase().replace(/[^a-z0-9ఀ-౿]+/g, '')

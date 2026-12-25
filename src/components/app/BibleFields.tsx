@@ -1,23 +1,40 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { loadBible, teBook, type IndexedBible } from '../../lib/bible'
-import { chapterIn, chaptersIn } from '../../lib/reference'
-import type { ScriptureRange } from '../../lib/scripture'
+import { chapterIn, explainReference, parseReference, suggestBooks } from '../../lib/reference'
+import { formatPassages, type ScriptureRange } from '../../lib/scripture'
 import { Icon } from './Icons'
 
-interface Row {
-  book: string
-  chapter: string
-  from: string
-  to: string
+/** "John 3", "John 3:16" or "John 3:16-21": a saved range back as typed text. */
+const textOf = (r: ScriptureRange): string =>
+  r.from == null
+    ? `${r.book} ${r.chapter}`
+    : r.from === r.to || r.to == null
+      ? `${r.book} ${r.chapter}:${r.from}`
+      : `${r.book} ${r.chapter}:${r.from}-${r.to}`
+
+/**
+ * Verses → the ranges they make. "16,18-20" is two passages, 3:16 and 3:18-20,
+ * because a reading's passage is one unbroken run of verses.
+ */
+function runsOf(verses: number[]): [number, number][] {
+  const runs: [number, number][] = []
+  for (const v of verses) {
+    const last = runs[runs.length - 1]
+    if (last && v === last[1] + 1) last[1] = v
+    else runs.push([v, v])
+  }
+  return runs
 }
 
 /**
  * Choosing a Bible reading: one passage or several, from any book.
  *
- * The psalm sheet's sibling, with a book in front of the chapter. The bounds
- * come from the bundled Telugu bible (the order the books are listed in, how
- * many chapters a book has, how many verses a chapter has), so a reference the
- * bible does not have is refused here rather than landing as an empty reading.
+ * Each passage is typed the way the operator remote takes a verse: one box,
+ * the whole reference, in English or Telugu — "John 3:16-21", "Rom 8",
+ * "యోహాను 3", or the Telugu name romanised ("Yohanu 3") for a phone without
+ * a Telugu keyboard. While the book is still being typed, the books it could
+ * be are offered to tap. The parser is the remote's own (parseReference), so
+ * a reference that works on one works on the other.
  */
 export function BibleFields({
   initial,
@@ -32,82 +49,96 @@ export function BibleFields({
    *  no from/to is the whole chapter. */
   onSubmit: (ranges: ScriptureRange[]) => Promise<boolean>
 }): JSX.Element {
-  const [rows, setRows] = useState<Row[]>(() =>
+  // Ranges from one chapter go back into one box ("Romans 8:28, 31-32"), as
+  // they were typed, rather than a box each.
+  const [rows, setRows] = useState<string[]>(() =>
     initial?.length
-      ? initial.map((x) => ({
-          book: x.book,
-          chapter: String(x.chapter),
-          from: x.from != null ? String(x.from) : '',
-          to: x.to != null ? String(x.to) : ''
-        }))
-      : [{ book: 'John', chapter: '3', from: '16', to: '21' }]
+      ? initial.reduce<{ text: string[]; last: ScriptureRange | null }>(
+          (acc, r) => {
+            const same = acc.last && r.from != null && acc.last.from != null && acc.last.book === r.book && acc.last.chapter === r.chapter
+            if (same) acc.text[acc.text.length - 1] += `,${r.to != null && r.to !== r.from ? `${r.from}-${r.to}` : r.from}`
+            else acc.text.push(textOf(r))
+            acc.last = r
+            return acc
+          },
+          { text: [], last: null }
+        ).text
+      : ['']
   )
   const [busy, setBusy] = useState(false)
-  const [bible, setBible] = useState<IndexedBible | null>(null)
+  const [te, setTe] = useState<IndexedBible | null>(null)
+  const [en, setEn] = useState<IndexedBible | null>(null)
+  /** The row to focus once it is on the page — the one just added. */
+  const focusRow = useRef<number | null>(initial?.length ? null : 0)
+  const inputs = useRef<(HTMLInputElement | null)[]>([])
 
   useEffect(() => {
     let alive = true
-    void loadBible('telugu').then((b) => alive && setBible(b))
+    void loadBible('telugu').then((b) => alive && setTe(b))
+    void loadBible('web').then((b) => alive && setEn(b))
     return () => {
       alive = false
     }
   }, [])
 
-  const books = bible?.order ?? []
-  const setRow = (i: number, patch: Partial<Row>): void =>
-    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)))
-  // A second passage is most often from the same book, a little further on.
-  const addRow = (): void =>
-    setRows((rs) => {
-      const prev = rs[rs.length - 1]
-      return [...rs, { book: prev?.book ?? 'John', chapter: prev?.chapter ?? '1', from: '', to: '' }]
-    })
+  useEffect(() => {
+    if (focusRow.current == null) return
+    inputs.current[focusRow.current]?.focus()
+    focusRow.current = null
+  }, [rows.length])
+
+  const order = te?.order ?? []
+  const loading = !te || !en
+
+  const setRow = (i: number, text: string): void => setRows((rs) => rs.map((r, j) => (j === i ? text : r)))
+  const addRow = (): void => {
+    focusRow.current = rows.length
+    setRows((rs) => [...rs, ''])
+  }
   const removeRow = (i: number): void => setRows((rs) => rs.filter((_, j) => j !== i))
 
-  /** Everything the sheet needs to know about one row. */
-  const check = (r: Row) => {
-    const chapters = bible ? chaptersIn(bible, r.book) : null
-    const ch = Number(r.chapter)
-    const chapterOk = chapters === null || (Number.isInteger(ch) && ch >= 1 && ch <= chapters)
-    const count = bible && chapterOk ? chapterIn(bible, r.book, ch).length || null : null
-    const lo = r.from.trim() ? Number(r.from) : null
-    const hi = r.to.trim() ? Number(r.to) : null
-    const error = ((): string | null => {
-      if (!bible) return null // still loading
-      if (!chapters) return 'Choose a book.'
-      if (!chapterOk) return `${r.book} has chapters 1 to ${chapters}.`
-      if (!count) return `No verses in ${r.book} ${ch}.`
-      if (lo !== null && (!Number.isInteger(lo) || lo < 1 || lo > count))
-        return `First verse must be between 1 and ${count}.`
-      if (hi !== null && (!Number.isInteger(hi) || hi < 1 || hi > count))
-        return `Last verse must be between 1 and ${count}.`
-      if (lo !== null && hi !== null && lo > hi) return 'First verse must not be after the last.'
-      return null
-    })()
-    const ranged = lo !== null || hi !== null
-    const a = lo ?? 1
-    const b = hi ?? (lo !== null && !r.to.trim() ? lo : (count ?? 0))
-    const whole = !ranged || (a === 1 && b === count)
-    const name = !count ? '' : whole ? `${r.book} ${ch}` : a === b ? `${r.book} ${ch}:${a}` : `${r.book} ${ch}:${a}-${b}`
-    return { ch, chapters, chapterOk, count, a, b, error, ranged, whole, name }
+  /** Everything the sheet needs to know about one passage as typed. */
+  const check = (text: string) => {
+    const q = text.trim()
+    // Still on the book: no chapter typed yet. A leading 1/2/3 is part of a
+    // book's name ("1 Cor"), not its chapter, so it does not end the book.
+    const typingBook = /^\s*[123]?\s*[^0-9]*$/.test(q)
+    const books = !loading && q && typingBook ? suggestBooks(q, order).slice(0, 6) : []
+    if (!q || loading) return { books, ranges: null, label: '', count: 0, error: null, hint: null }
+    const ref = parseReference(q, order)
+    if (!ref) {
+      return typingBook
+        ? { books, ranges: null, label: '', count: 0, error: null, hint: books.length ? 'Pick the book, then the chapter and verses.' : 'No book by that name — try more of it, like “John” or “1 Cor”.' }
+        : { books, ranges: null, label: '', count: 0, error: 'Couldn’t place that book — try more of its name, like “John” or “1 Cor”.', hint: null }
+    }
+    const problem = explainReference(ref, te, en)
+    if (problem) return { books, ranges: null, label: '', count: 0, error: problem, hint: null }
+    const inChapter = chapterIn(te, ref.book, ref.chapter).length || chapterIn(en, ref.book, ref.chapter).length
+    const runs = ref.verses ? runsOf(ref.verses) : null
+    const whole = !runs || (runs.length === 1 && runs[0][0] === 1 && runs[0][1] === inChapter)
+    const ranges: ScriptureRange[] = whole
+      ? [{ book: ref.book, chapter: ref.chapter }]
+      : runs!.map(([from, to]) => ({ book: ref.book, chapter: ref.chapter, from, to }))
+    return {
+      books,
+      ranges,
+      label: formatPassages(ranges),
+      count: whole ? inChapter : ref.verses!.length,
+      whole,
+      error: null,
+      hint: null
+    }
   }
   const checked = rows.map(check)
 
-  const loading = !bible
-  const blocked = checked.some((c) => c.error)
-  const willBe = loading || blocked ? '' : checked.map((c) => c.name).join('; ')
+  const blocked = checked.some((c) => !c.ranges)
+  const willBe = loading || blocked ? '' : formatPassages(checked.flatMap((c) => c.ranges ?? []))
 
   const submit = async (): Promise<void> => {
+    if (blocked || loading) return
     setBusy(true)
     try {
-      // A From alone reads that one verse; a To alone reads from the start.
-      await onSubmit(
-        checked.map((c, i) =>
-          c.whole
-            ? { book: rows[i].book, chapter: c.ch }
-            : { book: rows[i].book, chapter: c.ch, from: c.a, to: c.b }
-        )
-      )
+      await onSubmit(checked.flatMap((c) => c.ranges ?? []))
     } finally {
       setBusy(false)
     }
@@ -116,94 +147,91 @@ export function BibleFields({
   const many = rows.length > 1
 
   return (
-    <div className="px-[var(--gutter)]">
+    <form
+      className="px-[var(--gutter)]"
+      onSubmit={(e) => {
+        e.preventDefault()
+        void submit()
+      }}
+    >
       {rows.map((r, i) => {
         const c = checked[i]
         return (
           <div key={i} className={i ? 'mt-4' : ''}>
-            {many && (
-              <div className="mb-1 flex items-center justify-between">
-                <span className="list-label !p-0">Passage {i + 1} of the reading</span>
-                <button
-                  type="button"
-                  className="icon-btn"
-                  onClick={() => removeRow(i)}
-                  aria-label={`Remove passage ${i + 1}`}
-                >
+            <div className="mb-1 flex min-h-[28px] items-center justify-between">
+              <span className="list-label !p-0">{many ? `Passage ${i + 1}` : 'Passage'}</span>
+              {many && (
+                <button type="button" className="icon-btn" onClick={() => removeRow(i)} aria-label={`Remove passage ${i + 1}`}>
                   <Icon name="close" size={16} />
                 </button>
+              )}
+            </div>
+            <span className="search-field">
+              <Icon name="search" size={17} />
+              <input
+                ref={(el) => {
+                  inputs.current[i] = el
+                }}
+                type="text"
+                inputMode="text"
+                autoCapitalize="words"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="done"
+                value={r}
+                placeholder="John 3:16-21 or యోహాను 3"
+                onChange={(e) => setRow(i, e.target.value)}
+                aria-label={many ? `Passage ${i + 1} reference` : 'Bible reference'}
+              />
+              {r && (
+                <button type="button" onClick={() => setRow(i, '')} aria-label="Clear" className="flex-none">
+                  <Icon name="close" size={15} />
+                </button>
+              )}
+            </span>
+
+            {/* The books it could be, while the book is being typed: Telugu and
+                English both, since either may be what was searched. Tapping
+                one puts its name in, ready for the chapter. */}
+            {c.books.length > 0 && (
+              <div className="mt-2 flex flex-wrap gap-2" role="listbox" aria-label="Books">
+                {c.books.map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    role="option"
+                    aria-selected={false}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-line bg-white px-3.5 text-[14.5px] font-semibold text-ink active:scale-[0.97]"
+                    onClick={() => {
+                      setRow(i, `${b} `)
+                      inputs.current[i]?.focus()
+                    }}
+                  >
+                    {teBook(b) !== b && (
+                      <span lang="te" className="font-semibold">
+                        {teBook(b)}
+                      </span>
+                    )}
+                    <span className={teBook(b) !== b ? 'text-[13px] font-medium text-ink-muted' : ''}>{b}</span>
+                  </button>
+                ))}
               </div>
             )}
-            <label className="block min-w-0">
-              <span className="list-label">Book</span>
-              <span className="search-field mt-1">
-                <select
-                  value={r.book}
-                  onChange={(e) => setRow(i, { book: e.target.value, chapter: '1', from: '', to: '' })}
-                  aria-label={many ? `Passage ${i + 1} book` : 'Book'}
-                  disabled={loading}
-                >
-                  {loading && <option value={r.book}>{r.book}</option>}
-                  {books.map((b) => (
-                    <option key={b} value={b}>
-                      {teBook(b)} · {b}
-                    </option>
-                  ))}
-                </select>
-              </span>
-            </label>
-            <div className="mt-2 grid grid-cols-3 gap-2">
-              <label className="min-w-0">
-                <span className="list-label">Chapter</span>
-                <span className="search-field mt-1">
-                  <input
-                    inputMode="numeric"
-                    value={r.chapter}
-                    onChange={(e) => setRow(i, { chapter: e.target.value })}
-                    aria-label={many ? `Passage ${i + 1} chapter` : 'Chapter'}
-                    placeholder={c.chapters ? `1–${c.chapters}` : '—'}
-                  />
-                </span>
-              </label>
-              <label className="min-w-0">
-                <span className="list-label">From</span>
-                <span className="search-field mt-1">
-                  <input
-                    inputMode="numeric"
-                    value={r.from}
-                    placeholder={c.count ? '1' : '—'}
-                    onChange={(e) => setRow(i, { from: e.target.value })}
-                    aria-label={many ? `Passage ${i + 1} first verse` : 'First verse'}
-                  />
-                </span>
-              </label>
-              <label className="min-w-0">
-                <span className="list-label">To</span>
-                <span className="search-field mt-1">
-                  <input
-                    inputMode="numeric"
-                    value={r.to}
-                    placeholder={c.count ? String(c.count) : '—'}
-                    onChange={(e) => setRow(i, { to: e.target.value })}
-                    aria-label={many ? `Passage ${i + 1} last verse` : 'Last verse'}
-                  />
-                </span>
-              </label>
-            </div>
 
-            <p className="mt-2.5 text-[13px] leading-relaxed text-ink-muted">
+            <p className="mt-2 text-[13px] leading-relaxed text-ink-muted" aria-live="polite">
               {loading ? (
                 'Opening the bible…'
-              ) : c.count ? (
+              ) : c.error ? (
+                <span className="font-medium text-red-600">{c.error}</span>
+              ) : c.ranges ? (
                 <>
-                  <b className="text-ink">
-                    {r.book} {c.ch} has {c.count} verse{c.count === 1 ? '' : 's'}
-                  </b>{' '}
-                  (1–{c.count}). Leave From and To empty for the whole chapter.
+                  <b className="text-ink">{c.label}</b> · {c.whole ? `the whole chapter, ${c.count}` : c.count} verse
+                  {c.count === 1 ? '' : 's'}
                 </>
-              ) : null}
+              ) : (
+                c.hint ?? 'In English or Telugu: John 3:16-21, Rom 8, యోహాను 3, Yohanu 3. A chapter alone reads all of it.'
+              )}
             </p>
-            {c.error && <p className="mt-1.5 text-[13px] font-medium text-red-600">{c.error}</p>}
           </div>
         )
       })}
@@ -212,11 +240,7 @@ export function BibleFields({
         <Icon name="plus" size={17} strokeWidth={2.4} /> Add another passage
       </button>
 
-      <button
-        className="btn-app btn-app-primary btn-block mt-3.5"
-        onClick={() => void submit()}
-        disabled={busy || blocked || loading}
-      >
+      <button type="submit" className="btn-app btn-app-primary btn-block mt-3.5" disabled={busy || blocked || loading}>
         {busy ? 'Working…' : willBe ? `${submitVerb} ${willBe}` : `${submitVerb} reading`}
       </button>
       <p className="pb-2 pt-3 text-[13px] leading-relaxed text-ink-muted">
@@ -224,6 +248,6 @@ export function BibleFields({
           ? 'They land as one Bible reading — one heading, one section — Telugu and English together.'
           : 'It lands as a Bible reading, Telugu and English together.'}
       </p>
-    </div>
+    </form>
   )
 }
