@@ -1,6 +1,6 @@
 import { listSongs, getSong } from './songs'
 import { loadBible } from './bible'
-import { RESPONSIVE_READING, type Pick, type PsalmPart, type ServiceEnvelope, type ServiceItem, type ServiceLang } from './buildService'
+import { RESPONSIVE_READING, type ChosenBackground, type Pick, type PsalmPart, type ServiceEnvelope, type ServiceItem, type ServiceLang } from './buildService'
 import { resolvePsalmPart } from './psalms'
 import { parseScriptureTitle, resolveScripturePart, SCRIPTURE_READING, type ScripturePart } from './scripture'
 
@@ -77,6 +77,12 @@ function langOf(item: ServiceItem): ServiceLang {
   return te ? 'telugu' : 'english'
 }
 
+/** An item's background, carried back onto the pick rebuilt from it. */
+function bgOf(it: ServiceItem): { background?: ChosenBackground } {
+  const bg = it.background
+  return bg && typeof bg.value === 'string' && bg.value && typeof bg.type === 'string' ? { background: bg } : {}
+}
+
 export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovered> {
   const items = envelope.service.items ?? []
   const picks: Pick[] = []
@@ -117,7 +123,7 @@ export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovere
         else dropped.push({ title: `${r.book} ${r.chapter}`, reason: 'that Bible reference could not be read' })
       }
       if (!ranges) dropped.push({ title: title || 'Untitled', reason: 'that Bible reference could not be read' })
-      if (parts.length) picks.push({ key: `b-${i}`, type: 'scripture', passages: parts, lang: langOf(it) })
+      if (parts.length) picks.push({ key: `b-${i}`, type: 'scripture', passages: parts, lang: langOf(it), ...bgOf(it) })
       continue
     }
 
@@ -137,7 +143,7 @@ export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovere
         picks[picks.length - 1] = { ...prev, psalms: [...prev.psalms, ...parts] }
         continue
       }
-      picks.push({ key: `p-${parts[0].chapter}-${i}`, type: 'psalm', psalms: parts, lang: langOf(it) })
+      picks.push({ key: `p-${parts[0].chapter}-${i}`, type: 'psalm', psalms: parts, lang: langOf(it), ...bgOf(it) })
       continue
     }
 
@@ -157,7 +163,7 @@ export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovere
     }
     // No `structure`: the arrangement is not in the deck, so the song comes back
     // whole and in written order rather than pretending to remember.
-    picks.push({ key: `s-${id}-${i}`, type: 'song', song, lang: langOf(it), structure: null })
+    picks.push({ key: `s-${id}-${i}`, type: 'song', song, lang: langOf(it), structure: null, ...bgOf(it) })
   }
 
   return { picks, dropped }

@@ -30,6 +30,45 @@ export interface SlideBackground {
   fit?: 'cover' | 'contain'
 }
 
+/**
+ * A background chosen in this builder for a song, a reading or a section of
+ * the service. It is always one from the shared library; the name rides along
+ * so the builder can say which one without fetching the library again. Cantica
+ * reads `type` and `value` and ignores the name.
+ */
+export type ChosenBackground = SlideBackground & { name?: string }
+
+/**
+ * The cards Cantica adds to every service on its own (they are never built
+ * here), which can still be given a background from this builder.
+ *
+ * The ids are the presenter's: it matches them to its cards by title.
+ */
+export type SectionId = 'worship' | 'clock' | 'sermon' | 'communion' | 'offerings' | 'benediction' | 'announcements'
+export type SectionBackgrounds = Partial<Record<SectionId, ChosenBackground>>
+export const SECTIONS: { id: SectionId; label: string; hint: string }[] = [
+  { id: 'worship', label: 'Praise & Worship', hint: 'the cards before and after the worship songs' },
+  { id: 'clock', label: 'Clock', hint: 'the countdown before the service' },
+  { id: 'sermon', label: 'Sermon', hint: 'the sermon card' },
+  { id: 'communion', label: 'Communion', hint: 'the communion card' },
+  { id: 'offerings', label: 'Offerings', hint: 'the offerings card' },
+  { id: 'benediction', label: 'Benediction', hint: 'the closing blessing' },
+  { id: 'announcements', label: 'Announcements', hint: 'the announcements card' }
+]
+
+/** Only the sections that carry a usable background, in a fresh object. */
+export function usableSections(raw: unknown): SectionBackgrounds {
+  const out: SectionBackgrounds = {}
+  if (!raw || typeof raw !== 'object') return out
+  for (const { id } of SECTIONS) {
+    const bg = (raw as Record<string, unknown>)[id] as ChosenBackground | undefined
+    if (bg && typeof bg === 'object' && typeof bg.value === 'string' && bg.value && typeof bg.type === 'string') {
+      out[id] = bg
+    }
+  }
+  return out
+}
+
 export interface ServiceSlide {
   id: string
   /** 'media' is a backdrop with no words — a clip, a photo, a YouTube link. */
@@ -65,6 +104,8 @@ export interface ServiceItem {
   slides: ServiceSlide[]
   /** where Cantica drops this on import (see SLOT_*) */
   slot?: string
+  /** Behind every slide of this item that has no background of its own. */
+  background?: ChosenBackground
 }
 export interface ServiceEnvelope {
   format: 'cantica-service'
@@ -83,6 +124,13 @@ export interface ServiceEnvelope {
      * sheet and in this app.
      */
     links?: ServiceLink[]
+    /**
+     * Backgrounds for the cards Cantica adds itself. Always written, even
+     * empty: this builder is the only place they are chosen, so an empty
+     * object is how "none any more" reaches the presenter. A deck without the
+     * field (saved before it existed) leaves the presenter's cards alone.
+     */
+    sectionBackgrounds?: SectionBackgrounds
   }
 }
 
@@ -681,6 +729,7 @@ export type Pick =
       lang: ServiceLang
       role?: SongRole
       structure?: SongStructure | null
+      background?: ChosenBackground
     }
   | {
       key: string
@@ -688,6 +737,7 @@ export type Pick =
       /** The psalms of this one reading, in the order they are read. */
       psalms: PsalmPart[]
       lang: ServiceLang
+      background?: ChosenBackground
     }
   | {
       key: string
@@ -695,6 +745,7 @@ export type Pick =
       /** The passages of one Bible reading, in the order they are read. */
       passages: ScripturePart[]
       lang: ServiceLang
+      background?: ChosenBackground
     }
   | { key: string; type: 'media'; title: string; background: SlideBackground }
 
@@ -703,9 +754,13 @@ export function buildService(
   name: string,
   picks: Pick[] = [],
   links: ServiceLink[] = [],
-  outline: Outline | null = null
+  outline: Outline | null = null,
+  sections: SectionBackgrounds = {}
 ): ServiceEnvelope {
   const items: ServiceItem[] = []
+  // Only set when chosen, so a pick without one builds what it always built.
+  const bgOf = (p: { background?: ChosenBackground }): Partial<ServiceItem> =>
+    p.background ? { background: p.background } : {}
   for (const p of picks) {
     if (p.type === 'song') {
       // A '+general' role emits the song twice — once into the worship set,
@@ -714,12 +769,12 @@ export function buildService(
       // claiming one id.
       if (roleAlsoGeneral(p.role)) {
         const worship = songToItem(p.song, p.lang ?? 'both', p.structure ?? null)
-        if (worship) items.push({ ...worship, slot: SLOT_WORSHIP })
+        if (worship) items.push({ ...worship, ...bgOf(p), slot: SLOT_WORSHIP })
       }
       const special = roleSlot(p.role)
       if (special) {
         const extra = songToItem(p.song, p.lang ?? 'both', p.structure ?? null)
-        if (extra) items.push({ ...extra, slot: special })
+        if (extra) items.push({ ...extra, ...bgOf(p), slot: special })
       }
     } else if (p.type === 'media') {
       // Written in Cantica's own shape — the same item deckItems.mediaItem
@@ -736,10 +791,10 @@ export function buildService(
       })
     } else if (p.type === 'scripture') {
       // A reading, like the psalm: part of the worship, never a slot of its own.
-      items.push(...scriptureToItems(p.passages, p.lang ?? 'both').map((it) => ({ ...it, slot: SLOT_WORSHIP })))
+      items.push(...scriptureToItems(p.passages, p.lang ?? 'both').map((it) => ({ ...it, ...bgOf(p), slot: SLOT_WORSHIP })))
     } else {
       // A psalm is a reading, never the offering song.
-      items.push(...psalmsToItems(p.psalms, p.lang ?? 'both').map((it) => ({ ...it, slot: SLOT_WORSHIP })))
+      items.push(...psalmsToItems(p.psalms, p.lang ?? 'both').map((it) => ({ ...it, ...bgOf(p), slot: SLOT_WORSHIP })))
     }
   }
   if (!isEmptyOutline(outline)) {
@@ -771,7 +826,8 @@ export function buildService(
       theme: CANTICA_THEME,
       // Omitted entirely when there are none, so a service without links
       // produces byte-for-byte what it produced before the field existed.
-      ...(usable.length ? { links: usable } : {})
+      ...(usable.length ? { links: usable } : {}),
+      sectionBackgrounds: usableSections(sections)
     }
   }
 }

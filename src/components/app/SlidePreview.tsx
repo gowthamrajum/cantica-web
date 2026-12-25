@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef } from 'react'
 import { Sheet } from './Sheet'
-import type { ServiceEnvelope, ServiceSlide } from '../../lib/buildService'
+import type { ServiceEnvelope, ServiceSlide, SlideBackground } from '../../lib/buildService'
 
 /**
  * How the picked songs and psalms will look once Cantica shows them.
@@ -46,12 +46,16 @@ function useFitText(deps: unknown[], lineHeight = 1.22): React.RefObject<HTMLDiv
 function SlideCard({
   slide,
   theme,
-  background
+  background,
+  media
 }: {
   slide: ServiceSlide
   theme: Record<string, unknown>
   background: Record<string, unknown>
+  /** The item's own picture or video, shown as a still. */
+  media?: SlideBackground
 }): JSX.Element {
+  const own = slide.background ?? media
   const lines = slide.lines ?? []
   const ref = useFitText([lines.join('\n'), slide.singleLine])
   return (
@@ -59,6 +63,11 @@ function SlideCard({
       className="relative overflow-hidden rounded-xl"
       style={{ aspectRatio: '16 / 9', background: String(background?.value ?? '#0a0720') }}
     >
+      {own?.type === 'image' ? (
+        <img className="absolute inset-0 h-full w-full object-cover" src={own.value} alt="" />
+      ) : own?.type === 'video' ? (
+        <video className="absolute inset-0 h-full w-full object-cover" src={`${own.value}#t=0.1`} muted playsInline preload="metadata" />
+      ) : null}
       <div className="absolute inset-0" style={{ background: '#000', opacity: Number(theme?.scrim ?? 0.35) }} />
       {/* Padding out here, fit box unpadded — measuring against a padded box
           counts its own padding as free space and the text runs off the card. */}
@@ -133,6 +142,7 @@ export function SlidePreview({
                   slide={s}
                   theme={envelope!.service.theme as Record<string, unknown>}
                   background={envelope!.service.background as Record<string, unknown>}
+                  media={it.background}
                 />
               ))}
             </div>

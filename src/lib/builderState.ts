@@ -1,7 +1,17 @@
 import { getSong } from './songs'
 import { loadBible } from './bible'
 import { usableLinks, type ServiceLink } from './links'
-import type { Pick, PsalmPart, ServiceLang, SlideBackground, SongRole, SongStructure } from './buildService'
+import {
+  usableSections,
+  type ChosenBackground,
+  type Pick,
+  type PsalmPart,
+  type SectionBackgrounds,
+  type ServiceLang,
+  type SlideBackground,
+  type SongRole,
+  type SongStructure
+} from './buildService'
 import { rangeOf, resolvePsalmPart } from './psalms'
 import { resolveScripturePart, scriptureRangeOf, type ScripturePart, type ScriptureRange } from './scripture'
 import { isEmptyOutline, readOutlineValue, type Outline } from './outline'
@@ -36,6 +46,7 @@ export type SavedPick =
        */
       offering?: 'only' | 'both' | boolean
       structure?: SongStructure | null
+      background?: ChosenBackground
     }
   | {
       /**
@@ -53,6 +64,7 @@ export type SavedPick =
       type: 'scripture'
       passages: ScriptureRange[]
       lang: ServiceLang
+      background?: ChosenBackground
     }
   | {
       type: 'psalm'
@@ -65,6 +77,7 @@ export type SavedPick =
       from?: number
       to?: number
       lang: ServiceLang
+      background?: ChosenBackground
     }
 
 export interface SavedPsalm {
@@ -83,6 +96,8 @@ export interface BuilderState {
   links?: ServiceLink[]
   /** The sermon outline, as typed. Also in the deck, inside the sermon. */
   outline?: Outline
+  /** Backgrounds for the cards Cantica adds itself. Also on the envelope. */
+  sections?: SectionBackgrounds
 }
 
 /** Distil the live picks into something small enough to store and reload. */
@@ -91,9 +106,15 @@ export function toBuilderState(
   date: string,
   picks: Pick[],
   links: ServiceLink[] = [],
-  outline: Outline | null = null
+  outline: Outline | null = null,
+  sections: SectionBackgrounds = {}
 ): BuilderState {
   const usable = usableLinks(links)
+  const chosen = usableSections(sections)
+  // Omitted when unset, like the rest, so the saved record of an older service
+  // compares equal to what reopening it produces.
+  const bgOf = (p: { background?: ChosenBackground }): { background?: ChosenBackground } =>
+    p.background ? { background: p.background } : {}
   return {
     version: BUILDER_STATE_VERSION,
     day,
@@ -102,6 +123,7 @@ export function toBuilderState(
     // Omitted when there is none, so a service without one stores exactly what
     // it stored before the field existed.
     ...(!isEmptyOutline(outline) ? { outline: outline! } : {}),
+    ...(Object.keys(chosen).length ? { sections: chosen } : {}),
     picks: picks.map((p): SavedPick =>
       p.type === 'song'
         ? {
@@ -109,18 +131,20 @@ export function toBuilderState(
             songId: p.song.song_id,
             lang: p.lang,
             role: p.role,
-            structure: p.structure ?? null
+            structure: p.structure ?? null,
+            ...bgOf(p)
           }
         : p.type === 'media'
         ? { type: 'media', title: p.title, background: p.background }
         : p.type === 'scripture'
-        ? { type: 'scripture', passages: p.passages.map(scriptureRangeOf), lang: p.lang }
+        ? { type: 'scripture', passages: p.passages.map(scriptureRangeOf), lang: p.lang, ...bgOf(p) }
         : {
             type: 'psalm',
             // The Pick keeps resolved verses, not the range that produced them —
             // the ends of each list are that range.
             psalms: p.psalms.map(rangeOf),
-            lang: p.lang
+            lang: p.lang,
+            ...bgOf(p)
           }
     )
   }
@@ -132,6 +156,14 @@ function readRole(p: { role?: SongRole; offering?: 'only' | 'both' | boolean }):
   if (p.offering === true || p.offering === 'only') return 'offering'
   if (p.offering === 'both') return 'offering+general'
   return undefined
+}
+
+/** A saved pick's background, if it still has the shape of one. */
+function readBg(p: { background?: unknown }): { background?: ChosenBackground } {
+  const bg = p.background as ChosenBackground | undefined
+  return bg && typeof bg === 'object' && typeof bg.value === 'string' && bg.value && typeof bg.type === 'string'
+    ? { background: bg }
+    : {}
 }
 
 /** Pull a builder sidecar out of a stored service, if it carries one. */
@@ -147,7 +179,8 @@ export function readBuilderState(serviceData: unknown): BuilderState | null {
     date: String(s.date ?? ''),
     picks: s.picks,
     links: usableLinks(Array.isArray(s.links) ? s.links : []),
-    outline: readOutlineValue(s.outline) ?? undefined
+    outline: readOutlineValue(s.outline) ?? undefined,
+    sections: usableSections(s.sections)
   }
 }
 
@@ -208,7 +241,8 @@ export async function fromBuilderState(
         song,
         lang: p.lang,
         role: readRole(p),
-        structure: p.structure ?? null
+        structure: p.structure ?? null,
+        ...readBg(p)
       })
     } else if (p.type === 'media') {
       // Nothing to look up: the file is wherever it was uploaded, and the
@@ -225,7 +259,7 @@ export async function fromBuilderState(
         if (part) parts.push(part)
         else skipped++
       }
-      if (parts.length) picks.push({ key: `b-${i}`, type: 'scripture', passages: parts, lang: p.lang })
+      if (parts.length) picks.push({ key: `b-${i}`, type: 'scripture', passages: parts, lang: p.lang, ...readBg(p) })
     } else {
       const saved: SavedPsalm[] = p.psalms ?? (p.chapter != null ? [{ chapter: p.chapter, from: p.from, to: p.to }] : [])
       const parts: PsalmPart[] = []
@@ -243,7 +277,7 @@ export async function fromBuilderState(
         picks[picks.length - 1] = { ...prev, psalms: [...prev.psalms, ...parts] }
         continue
       }
-      picks.push({ key: `p-${parts[0].chapter}-${i}`, type: 'psalm', psalms: parts, lang: p.lang })
+      picks.push({ key: `p-${parts[0].chapter}-${i}`, type: 'psalm', psalms: parts, lang: p.lang, ...readBg(p) })
     }
   }
 

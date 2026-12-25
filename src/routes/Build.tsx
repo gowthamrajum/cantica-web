@@ -5,6 +5,7 @@ import { Segmented } from '../components/app/Segmented'
 import { Icon } from '../components/app/Icons'
 import { SlidePreview } from '../components/app/SlidePreview'
 import { SongLanguageSheet } from '../components/app/SongLanguageSheet'
+import { BackgroundSheet } from '../components/app/BackgroundSheet'
 import { ServiceHeldSheet } from '../components/app/ServiceHeldSheet'
 import { holdService, releaseService, type LockState } from '../lib/access'
 import { SongStructureSheet } from '../components/app/SongStructureSheet'
@@ -65,7 +66,12 @@ import {
   psalmsToItems,
   roleAlsoGeneral,
   songToItem,
+  usableSections,
+  SECTIONS,
+  type ChosenBackground,
   type Pick,
+  type SectionBackgrounds,
+  type SectionId,
   type PsalmPart,
   type ServiceEnvelope,
   type ServiceItem,
@@ -206,6 +212,7 @@ export function Build(): JSX.Element {
     picks: Pick[]
     dropped: { title: string; reason: string }[]
     links: ServiceLink[]
+    sections: SectionBackgrounds
   } | null>(null)
   const [rebuilding, setRebuilding] = useState(false)
 
@@ -213,6 +220,10 @@ export function Build(): JSX.Element {
   const [picks, setPicks] = useState<Pick[]>([])
   /** Where this service can be watched or joined — saved with the deck. */
   const [links, setLinks] = useState<ServiceLink[]>([])
+  /** Backgrounds for the cards Cantica adds itself — chosen here and only here. */
+  const [sections, setSections] = useState<SectionBackgrounds>({})
+  /** Whose background is being chosen: a row, or one of those cards. */
+  const [bgFor, setBgFor] = useState<{ row: number } | { section: SectionId } | null>(null)
   const [source, setSource] = useState<PickSource>('songs')
   const [pickerOpen, setPickerOpen] = useState(false)
   const [preview, setPreview] = useState<number | 'all' | null>(null)
@@ -388,7 +399,7 @@ export function Build(): JSX.Element {
     if (!resolved) return false
     if (replaceAt != null) {
       const at = replaceAt
-      setPicks((p) => p.map((x, j) => (j === at ? { ...resolved.pick, key: x.key } : x)))
+      setPicks((p) => p.map((x, j) => (j === at ? { ...resolved.pick, key: x.key, ...(x.type !== 'media' && x.background ? { background: x.background } : {}) } : x)))
       setNote(`Changed to ${resolved.label}`)
       return true
     }
@@ -432,7 +443,7 @@ export function Build(): JSX.Element {
     if (!resolved) return false
     if (replaceAt != null) {
       const at = replaceAt
-      setPicks((p) => p.map((x, j) => (j === at ? { ...resolved.pick, key: x.key } : x)))
+      setPicks((p) => p.map((x, j) => (j === at ? { ...resolved.pick, key: x.key, ...(x.type !== 'media' && x.background ? { background: x.background } : {}) } : x)))
       setNote(`Changed to ${resolved.label}`)
       return true
     }
@@ -456,18 +467,37 @@ export function Build(): JSX.Element {
     'data-pick-row'
   )
   // A clip has no language: it is a picture or a video, not words on a slide.
+  /** Give a song or reading its own background, or (undefined) take it away. */
+  const setBgAt = (i: number, bg: ChosenBackground | undefined): void =>
+    setPicks((p) =>
+      p.map((x, j) => {
+        if (j !== i || x.type === 'media') return x
+        if (bg) return { ...x, background: bg }
+        const { background: _drop, ...rest } = x
+        return rest as Pick
+      })
+    )
+  const setSectionBg = (id: SectionId, bg: ChosenBackground | undefined): void =>
+    setSections((s) => {
+      const next = { ...s }
+      if (bg) next[id] = bg
+      else delete next[id]
+      return next
+    })
+  const bgName = (bg: ChosenBackground): string => bg.name || (bg.type === 'image' ? 'A picture' : 'A video')
+
   const setLangAt = (i: number, l: ServiceLang): void =>
     setPicks((p) => p.map((x, j) => (j === i && x.type !== 'media' ? { ...x, lang: l } : x)))
 
   // No sermon outline here: it is written in the Sermon Builder and kept apart
   // on the relay, which puts it into the deck whenever the service is read.
-  const envelope = useMemo(() => buildService(name, picks, links), [name, picks, links])
+  const envelope = useMemo(() => buildService(name, picks, links, null, sections), [name, picks, links, sections])
   // What gets stored: the deck Cantica reads, plus a record of how it was
   // assembled so this builder can reopen it. The exported FILE stays the plain
   // envelope — Cantica has no use for the sidecar.
   const builderState = useMemo(
-    () => toBuilderState(slot.day, slot.date, picks, links),
-    [slot.day, slot.date, picks, links]
+    () => toBuilderState(slot.day, slot.date, picks, links, null, sections),
+    [slot.day, slot.date, picks, links, sections]
   )
   const payload = useMemo(() => ({ ...envelope, builder: builderState }), [envelope, builderState])
 
@@ -663,12 +693,14 @@ export function Build(): JSX.Element {
       }
       const { picks: restored, skipped } = await fromBuilderState(state)
       const restoredLinks = state.links ?? []
+      const restoredSections = state.sections ?? {}
       setPicks(restored)
       setLinks(restoredLinks)
+      setSections(restoredSections)
       // The baseline is what the RESTORED picks produce, not the stored
       // sidecar: a psalm's range is re-derived from its verses, so the two can
       // differ harmlessly and would otherwise read as an unsaved change.
-      setSavedKey(JSON.stringify(toBuilderState(slot.day, slot.date, restored, restoredLinks)))
+      setSavedKey(JSON.stringify(toBuilderState(slot.day, slot.date, restored, restoredLinks, null, restoredSections)))
       setSavedId(exists.id)
       setEditing(true)
       setExists(null)
@@ -738,6 +770,7 @@ export function Build(): JSX.Element {
         }
         const { picks: restored, skipped } = await fromBuilderState(state)
         const restoredLinks = state.links ?? []
+        const restoredSections = state.sections ?? {}
         // serviceDay is free text on the relay — anything could have written it.
         // A slot the picker cannot represent would strand the builder on a day
         // it can't show, so fall back to the weekday the date actually is.
@@ -753,7 +786,8 @@ export function Build(): JSX.Element {
         setSlot(next)
         setPicks(restored)
         setLinks(restoredLinks)
-        setSavedKey(JSON.stringify(toBuilderState(next.day, next.date, restored, restoredLinks)))
+        setSections(restoredSections)
+        setSavedKey(JSON.stringify(toBuilderState(next.day, next.date, restored, restoredLinks, null, restoredSections)))
         setSavedId(s.id)
         setEditing(true)
         setExists(null)
@@ -833,7 +867,8 @@ export function Build(): JSX.Element {
         dropped,
         // A deck may carry links even when it carries no picks; they survive
         // verbatim, being the one part of it this builder can hold unchanged.
-        links: usableLinks(env.service.links)
+        links: usableLinks(env.service.links),
+        sections: usableSections(env.service.sectionBackgrounds)
       })
     } finally {
       setRebuilding(false)
@@ -935,6 +970,7 @@ export function Build(): JSX.Element {
     setSlot(next)
     setPicks(rebuild.picks)
     setLinks(rebuild.links)
+    setSections(rebuild.sections)
     setSavedId(rebuild.id)
     setEditing(true)
     // Deliberately NOT marking this as saved: what is on screen is a rebuild,
@@ -1440,6 +1476,38 @@ export function Build(): JSX.Element {
         <ServiceLinksEditor links={links} onChange={setLinks} />
       </Collapsible>
 
+      {/* The cards Cantica adds on its own — Praise & Worship, the Sermon, the
+          Offerings — can't be rows here, so their backgrounds are chosen here. */}
+      <Collapsible
+        title="Section backgrounds"
+        open={disc.isOpen('sections')}
+        onToggle={() => disc.toggle('sections')}
+        summary={Object.keys(sections).length ? `${Object.keys(sections).length} set` : 'none'}
+      >
+        <div className="list-group mt-1">
+          {SECTIONS.map((sec) => {
+            const bg = sections[sec.id]
+            return (
+              <button
+                key={sec.id}
+                type="button"
+                className="list-row w-full text-left"
+                onClick={() => setBgFor({ section: sec.id })}
+              >
+                <span className={`flex-none ${bg ? 'text-gold-600' : 'text-ink-muted'}`}>
+                  <Icon name="image" size={19} strokeWidth={bg ? 2.4 : undefined} />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="list-title block">{sec.label}</span>
+                  <span className="list-sub block truncate">{bg ? bgName(bg) : 'Same as the service'}</span>
+                </span>
+                <Icon name="chevron" size={17} className="list-chev" />
+              </button>
+            )
+          })}
+        </div>
+      </Collapsible>
+
       {/* The sermon outline has a builder of its own: the preacher writes it
           there, apart from the service, so the two never overwrite each other. */}
       <Section>
@@ -1501,6 +1569,7 @@ export function Build(): JSX.Element {
                     <span className="list-sub block">
                       {p.type === 'song' ? `Song #${p.song.song_id}` : p.type === 'media' ? 'Video or picture' : p.type === 'scripture' ? 'Bible reading' : 'Responsive reading'}
                       {p.type === 'song' && p.role ? ` · ${ROLE_LABEL[p.role]}` : ''}
+                      {p.type !== 'media' && p.background ? ` · ${bgName(p.background)}` : ''}
                     </span>
                   </span>
                   <Icon
@@ -1594,6 +1663,20 @@ export function Build(): JSX.Element {
                       }
                     >
                       <Icon name="gear" size={17} />
+                    </button>
+                  )}
+                  {/* Optional: without one the part plays on the service's
+                      background. Gold when it has one of its own. */}
+                  {p.type === 'media' ? (
+                    <span className="icon-btn invisible" aria-hidden="true" />
+                  ) : (
+                    <button
+                      className={`icon-btn ${p.background ? '!text-gold-600' : ''}`}
+                      onClick={() => setBgFor({ row: i })}
+                      aria-label={p.background ? `Background: ${bgName(p.background)}` : 'Choose a background'}
+                      title={p.background ? `Background: ${bgName(p.background)}` : 'Background'}
+                    >
+                      <Icon name="image" size={17} strokeWidth={p.background ? 2.4 : undefined} />
                     </button>
                   )}
                   <button className="icon-btn" onClick={() => setPreview(i)} aria-label="Preview">
@@ -1944,6 +2027,40 @@ export function Build(): JSX.Element {
         lock={heldBy?.lock ?? null}
         onView={() => void heldBy?.open()}
         onClose={() => setHeldBy(null)}
+      />
+
+      <BackgroundSheet
+        open={bgFor !== null}
+        title={
+          bgFor === null
+            ? 'Background'
+            : 'row' in bgFor
+              ? picks[bgFor.row]
+                ? `Background · ${labelOf(picks[bgFor.row])}`
+                : 'Background'
+              : `Background · ${SECTIONS.find((x) => x.id === bgFor.section)?.label ?? ''}`
+        }
+        hint={
+          bgFor && 'section' in bgFor
+            ? `Behind ${SECTIONS.find((x) => x.id === bgFor.section)?.hint ?? 'this card'}. Cantica shows it on Sunday.`
+            : 'Behind every slide of this part. Cantica shows it on Sunday.'
+        }
+        current={
+          bgFor === null
+            ? undefined
+            : 'row' in bgFor
+              ? (() => {
+                  const p = picks[bgFor.row]
+                  return p && p.type !== 'media' ? p.background : undefined
+                })()
+              : sections[bgFor.section]
+        }
+        onPick={(bg) => {
+          if (!bgFor) return
+          if ('row' in bgFor) setBgAt(bgFor.row, bg)
+          else setSectionBg(bgFor.section, bg)
+        }}
+        onClose={() => setBgFor(null)}
       />
 
       <SongLanguageSheet

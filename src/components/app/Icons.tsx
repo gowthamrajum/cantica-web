@@ -19,6 +19,7 @@ import type { IconStyle } from '../../lib/opAppearance'
  * a cross) has nothing to tint or fill, and is drawn Bold in those styles.
  */
 export type IconName =
+  | 'image'
   | 'home'
   | 'watch'
   | 'bible'
@@ -163,7 +164,8 @@ const FILLS: Partial<Record<IconName, JSX.Element>> = {
   ),
   palette: <path d="M12 3a9 9 0 0 0 0 18c1.4 0 2.2-1 2.2-2.1 0-.6-.3-1.1-.6-1.5-.3-.4-.6-.9-.6-1.5 0-1.1.9-1.9 2-1.9h2.2A3.8 3.8 0 0 0 21 10.2C21 6.2 17 3 12 3z" />,
   sun: <circle cx="12" cy="12" r="4" />,
-  moon: <path d="M20.3 14.6A8.4 8.4 0 1 1 9.4 3.7a6.8 6.8 0 0 0 10.9 10.9z" />
+  moon: <path d="M20.3 14.6A8.4 8.4 0 1 1 9.4 3.7a6.8 6.8 0 0 0 10.9 10.9z" />,
+  image: <rect x="3" y="4.5" width="18" height="15" rx="2.4" />
 }
 
 /** Interior detail Solid cuts out of the filled body, so it survives as a gap. */
@@ -185,6 +187,12 @@ const CUTS: Partial<Record<IconName, JSX.Element>> = {
   present: <path d="M12 13V7M9.2 9.6 12 6.8l2.8 2.8" />,
   calendar: <path d="M3.4 10h17.2" />,
   gear: <circle cx="12" cy="12" r="2.6" fill="#000" stroke="none" />,
+  image: (
+    <>
+      <circle cx="8.6" cy="9.4" r="1.6" fill="#000" stroke="none" />
+      <path d="m4 17.6 5-5 3.4 3.4 2.6-2.6 4.6 4.6" />
+    </>
+  ),
   palette: (
     <g fill="#000" stroke="none">
       <circle cx="7.6" cy="11.4" r="1.45" />
@@ -430,5 +438,13 @@ const PATHS: Record<IconName, JSX.Element> = {
       <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4" />
     </>
   ),
-  moon: <path d="M20.3 14.6A8.4 8.4 0 1 1 9.4 3.7a6.8 6.8 0 0 0 10.9 10.9z" />
+  moon: <path d="M20.3 14.6A8.4 8.4 0 1 1 9.4 3.7a6.8 6.8 0 0 0 10.9 10.9z" />,
+  // A framed picture: a slide's background.
+  image: (
+    <>
+      <rect x="3" y="4.5" width="18" height="15" rx="2.4" />
+      <circle cx="8.6" cy="9.4" r="1.6" />
+      <path d="m3.4 17.6 5.6-5.6 3.4 3.4 2.6-2.6 5.6 5.6" />
+    </>
+  )
 }
