@@ -1,4 +1,5 @@
 import { RESPONSIVE_READING, type ServiceEnvelope, type ServiceItem } from './buildService'
+import { SCRIPTURE_READING } from './scripture'
 import { usableLinks, type ServiceLink } from './links'
 
 /**
@@ -101,7 +102,8 @@ function toPages(items: ServiceItem[]): PdfPage[] {
       (it.slides?.length ?? 0) === 1 &&
       it.title === RESPONSIVE_READING
     const card = it.slides?.[0]
-    if (it.kind === 'scripture' && card?.label === RESPONSIVE_READING && (it.slides?.length ?? 0) > 1) {
+    const isReading = card?.label === RESPONSIVE_READING || card?.label === SCRIPTURE_READING
+    if (it.kind === 'scripture' && isReading && (it.slides?.length ?? 0) > 1) {
       pages.push({
         title: it.title,
         kicker: (card.lines ?? []).filter((l) => l && l.trim()).slice(0, 2),

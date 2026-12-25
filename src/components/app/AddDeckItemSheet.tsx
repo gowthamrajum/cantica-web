@@ -4,12 +4,12 @@ import { Icon } from './Icons'
 /**
  * What goes in at the point the operator tapped.
  *
- * The four things a service is made of, in the order they come up: the songs
+ * The things a service is made of, in the order they come up: the songs
  * and readings this app already knows how to build, and the two ways a video or
  * a photo gets in — a link to one that is already somewhere, or a file off the
  * phone that has to be put somewhere first.
  */
-export type AddKind = 'song' | 'psalm' | 'media' | 'url'
+export type AddKind = 'song' | 'psalm' | 'bible' | 'media' | 'url'
 
 export function AddDeckItemSheet({
   open,
@@ -59,6 +59,7 @@ export function AddDeckItemSheet({
       <div className="list-group">
         {row('song', 'songs', 'bg-navy-700', 'Song', 'From the songbook, arranged as you like it')}
         {row('psalm', 'text', 'bg-navy-500', 'Responsive reading', 'A psalm, in Telugu and English')}
+        {row('bible', 'text', 'bg-navy-600', 'Bible reading', 'Any book, chapter and verses, in Telugu and English')}
         {row('url', 'globe', 'bg-gold-500', 'Link', 'A YouTube link, or any video or image already online')}
         {row(
           'media',

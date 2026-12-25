@@ -3,6 +3,7 @@ import { loadBible } from './bible'
 import { usableLinks, type ServiceLink } from './links'
 import type { Pick, PsalmPart, ServiceLang, SlideBackground, SongRole, SongStructure } from './buildService'
 import { rangeOf, resolvePsalmPart } from './psalms'
+import { resolveScripturePart, scriptureRangeOf, type ScripturePart, type ScriptureRange } from './scripture'
 import { isEmptyOutline, readOutlineValue, type Outline } from './outline'
 
 /**
@@ -45,6 +46,13 @@ export type SavedPick =
       type: 'media'
       title: string
       background: SlideBackground
+    }
+  | {
+      /** A Bible reading: passages from any book, each saved as its range so
+       *  reopening the service reads the verses from the bundled bible again. */
+      type: 'scripture'
+      passages: ScriptureRange[]
+      lang: ServiceLang
     }
   | {
       type: 'psalm'
@@ -105,6 +113,8 @@ export function toBuilderState(
           }
         : p.type === 'media'
         ? { type: 'media', title: p.title, background: p.background }
+        : p.type === 'scripture'
+        ? { type: 'scripture', passages: p.passages.map(scriptureRangeOf), lang: p.lang }
         : {
             type: 'psalm',
             // The Pick keeps resolved verses, not the range that produced them —
@@ -180,7 +190,7 @@ export async function fromBuilderState(
   let skipped = 0
 
   // Psalms need both bibles; only pay for them if the service actually has one.
-  const needsBible = state.picks.some((p) => p.type === 'psalm')
+  const needsBible = state.picks.some((p) => p.type === 'psalm' || p.type === 'scripture')
   const [te, en] = needsBible
     ? await Promise.all([loadBible('telugu'), loadBible('web')])
     : [null, null]
@@ -206,6 +216,16 @@ export async function fromBuilderState(
       // deleted still comes back as an item — better a broken picture the
       // operator can see and replace than a silently shorter service.
       picks.push({ key: `m-${i}`, type: 'media', title: p.title, background: p.background })
+    } else if (p.type === 'scripture') {
+      // Passage by passage, so one that no longer resolves is skipped and
+      // counted rather than costing the whole reading.
+      const parts: ScripturePart[] = []
+      for (const r of p.passages ?? []) {
+        const part = resolveScripturePart(te, en, r)
+        if (part) parts.push(part)
+        else skipped++
+      }
+      if (parts.length) picks.push({ key: `b-${i}`, type: 'scripture', passages: parts, lang: p.lang })
     } else {
       const saved: SavedPsalm[] = p.psalms ?? (p.chapter != null ? [{ chapter: p.chapter, from: p.from, to: p.to }] : [])
       const parts: PsalmPart[] = []

@@ -13,6 +13,7 @@ import type { Song } from './songs'
 import { usableLinks, type ServiceLink } from './links'
 import { OUTLINE_ITEM_TITLE, isEmptyOutline, outlineSlides, type Outline } from './outline'
 import { psalmRef } from './psalms'
+import { scriptureToItems, type ScripturePart } from './scripture'
 
 export type ServiceLang = 'both' | 'telugu' | 'english'
 
@@ -688,6 +689,13 @@ export type Pick =
       psalms: PsalmPart[]
       lang: ServiceLang
     }
+  | {
+      key: string
+      type: 'scripture'
+      /** The passages of one Bible reading, in the order they are read. */
+      passages: ScripturePart[]
+      lang: ServiceLang
+    }
   | { key: string; type: 'media'; title: string; background: SlideBackground }
 
 /** Build the `cantica-service` envelope from an ordered selection. */
@@ -726,6 +734,9 @@ export function buildService(
         slides: [{ id: uid(), kind: 'media', label: p.title, lines: [], background: p.background }],
         slot: SLOT_MEDIA
       })
+    } else if (p.type === 'scripture') {
+      // A reading, like the psalm: part of the worship, never a slot of its own.
+      items.push(...scriptureToItems(p.passages, p.lang ?? 'both').map((it) => ({ ...it, slot: SLOT_WORSHIP })))
     } else {
       // A psalm is a reading, never the offering song.
       items.push(...psalmsToItems(p.psalms, p.lang ?? 'both').map((it) => ({ ...it, slot: SLOT_WORSHIP })))

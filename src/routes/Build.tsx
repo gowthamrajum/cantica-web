@@ -19,6 +19,15 @@ import { ConfirmSheet } from '../components/app/ConfirmSheet'
 import { Sheet } from '../components/app/Sheet'
 import { ListGroup, ListRow } from '../components/app/List'
 import { PsalmFields, type PsalmRef } from '../components/app/PsalmFields'
+import { BibleFields } from '../components/app/BibleFields'
+import {
+  resolveScripturePart,
+  scriptureLabel,
+  scriptureRangeOf,
+  scriptureToItems,
+  type ScripturePart,
+  type ScriptureRange
+} from '../lib/scripture'
 import { psalmLabel, rangeOf, resolvePsalmPart } from '../lib/psalms'
 import { Collapsible } from '../components/app/Collapsible'
 import { useDisclosure } from '../components/app/useDisclosure'
@@ -284,6 +293,11 @@ export function Build(): JSX.Element {
     { at: number; psalms: { chapter: number; from?: number; to?: number }[] } | null
   >(null)
 
+  /** A Bible reading being changed: which pick, and its passages. */
+  const [editingBible, setEditingBible] = useState<{ at: number; passages: ScriptureRange[] } | null>(null)
+  /** The "Add Bible reading" sheet, while the service is being built. */
+  const [bibleAdd, setBibleAdd] = useState(false)
+
   /** Reopen a picked item for editing — its arrangement, or its reference. */
   const editPick = (i: number): void => {
     const p = picks[i]
@@ -296,6 +310,10 @@ export function Build(): JSX.Element {
     // The pick keeps resolved verses, not the ranges that produced them; the
     // ends of each psalm's list are its range.
     if (p.type === 'media') return
+    if (p.type === 'scripture') {
+      setEditingBible({ at: i, passages: p.passages.map(scriptureRangeOf) })
+      return
+    }
     setEditingPsalm({ at: i, psalms: p.psalms.map(rangeOf) })
   }
 
@@ -379,6 +397,50 @@ export function Build(): JSX.Element {
     return true
   }
 
+  // ----- Bible readings -----
+  /**
+   * Passages → one reading (a single pick), or null with the reason on the
+   * note. All or nothing, as with psalms.
+   */
+  const resolveScripture = async (
+    ranges: ScriptureRange[],
+    language: ServiceLang
+  ): Promise<{ pick: Pick & { type: 'scripture' }; label: string } | null> => {
+    const [te, en] = await Promise.all([loadBible('telugu'), loadBible('web')])
+    const parts: ScripturePart[] = []
+    for (const r of ranges) {
+      const part = resolveScripturePart(te, en, r)
+      if (!part) {
+        setNote(`No verses for ${r.book} ${r.chapter}${r.from != null ? `:${r.from}-${r.to}` : ''}.`)
+        return null
+      }
+      parts.push(part)
+    }
+    if (!parts.length) return null
+    return {
+      pick: { key: `b-${Date.now().toString(36)}`, type: 'scripture', passages: parts, lang: language },
+      label: scriptureLabel(parts)
+    }
+  }
+
+  /** Add a Bible reading, or with replaceAt change the one there. */
+  const addScripture = async (ranges: ScriptureRange[], replaceAt?: number): Promise<boolean> => {
+    if (!ranges.length) return false
+    const old = replaceAt != null ? picks[replaceAt] : undefined
+    const language = old && old.type !== 'media' ? old.lang : lang
+    const resolved = await resolveScripture(ranges, language)
+    if (!resolved) return false
+    if (replaceAt != null) {
+      const at = replaceAt
+      setPicks((p) => p.map((x, j) => (j === at ? { ...resolved.pick, key: x.key } : x)))
+      setNote(`Changed to ${resolved.label}`)
+      return true
+    }
+    setPicks((p) => [...p, resolved.pick])
+    setNote(`Added ${resolved.label}`)
+    return true
+  }
+
   // ----- the picked list -----
   const removeAt = (i: number): void => setPicks((p) => p.filter((_, j) => j !== i))
   // Drag a song where it goes. The arrows it replaces moved one step per tap,
@@ -431,7 +493,7 @@ export function Build(): JSX.Element {
   const committed = picks.length > 0 && savedId !== null && !dirty
   const slides = countSlides(envelope)
   const labelOf = (p: Pick): string =>
-    p.type === 'song' ? p.song.song_name : p.type === 'media' ? p.title : psalmLabel(p.psalms)
+    p.type === 'song' ? p.song.song_name : p.type === 'media' ? p.title : p.type === 'scripture' ? scriptureLabel(p.passages) : psalmLabel(p.psalms)
 
   /**
    * Share the service as ONE file: a PDF to read from, one item per page, with
@@ -1186,6 +1248,22 @@ export function Build(): JSX.Element {
           />
         </Sheet>
 
+        <Sheet open={addKind === 'bible'} title="Add a Bible reading" onClose={() => setAddKind(null)}>
+          {addKind === 'bible' && (
+            <BibleFields
+              submitVerb="Add"
+              onSubmit={async (ranges) => {
+                const resolved = await resolveScripture(ranges, lang)
+                if (!resolved) return false
+                const items = scriptureToItems(resolved.pick.passages, lang)
+                if (!items.length) return false
+                addToDeck(items, resolved.label)
+                return true
+              }}
+            />
+          )}
+        </Sheet>
+
         <Sheet open={addKind === 'psalm'} title="Add a responsive reading" onClose={() => setAddKind(null)}>
           <PsalmFields
             submitVerb="Add"
@@ -1419,7 +1497,7 @@ export function Build(): JSX.Element {
                       {i + 1}. {labelOf(p)}
                     </span>
                     <span className="list-sub block">
-                      {p.type === 'song' ? `Song #${p.song.song_id}` : p.type === 'media' ? 'Video or picture' : 'Responsive reading'}
+                      {p.type === 'song' ? `Song #${p.song.song_id}` : p.type === 'media' ? 'Video or picture' : p.type === 'scripture' ? 'Bible reading' : 'Responsive reading'}
                       {p.type === 'song' && p.role ? ` · ${ROLE_LABEL[p.role]}` : ''}
                     </span>
                   </span>
@@ -1509,7 +1587,9 @@ export function Build(): JSX.Element {
                     <button
                       className="icon-btn"
                       onClick={() => editPick(i)}
-                      aria-label={p.type === 'song' ? 'Edit arrangement' : 'Change the psalm'}
+                      aria-label={
+                        p.type === 'song' ? 'Edit arrangement' : p.type === 'scripture' ? 'Change the passage' : 'Change the psalm'
+                      }
                     >
                       <Icon name="gear" size={17} />
                     </button>
@@ -1544,6 +1624,9 @@ export function Build(): JSX.Element {
         <div className="mt-2 flex gap-2 px-[var(--gutter)]">
           <button className="btn-app btn-app-quiet flex-1 text-[15px]" onClick={() => setMediaAdd('choose')}>
             <Icon name="plus" size={17} strokeWidth={2.4} /> Add media
+          </button>
+          <button className="btn-app btn-app-quiet flex-1 text-[15px]" onClick={() => setBibleAdd(true)}>
+            <Icon name="plus" size={17} strokeWidth={2.4} /> Add scripture
           </button>
         </div>
 
@@ -1660,6 +1743,34 @@ export function Build(): JSX.Element {
             onSubmit={async (refs) => {
               const ok = await addPsalms(refs, editingPsalm.at)
               if (ok) setEditingPsalm(null)
+              return ok
+            }}
+          />
+        )}
+      </Sheet>
+
+      <Sheet open={bibleAdd} title="Add a Bible reading" onClose={() => setBibleAdd(false)}>
+        {bibleAdd && (
+          <BibleFields
+            submitVerb="Add"
+            onSubmit={async (ranges) => {
+              const ok = await addScripture(ranges)
+              if (ok) setBibleAdd(false)
+              return ok
+            }}
+          />
+        )}
+      </Sheet>
+
+      <Sheet open={editingBible !== null} title="Change the reading" onClose={() => setEditingBible(null)}>
+        {editingBible && (
+          <BibleFields
+            key={`${editingBible.at}-${editingBible.passages.map((x) => `${x.book}${x.chapter}`).join(',')}`}
+            initial={editingBible.passages}
+            submitVerb="Save"
+            onSubmit={async (ranges) => {
+              const ok = await addScripture(ranges, editingBible.at)
+              if (ok) setEditingBible(null)
               return ok
             }}
           />

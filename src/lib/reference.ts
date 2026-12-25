@@ -179,10 +179,10 @@ export type VerseLang = 'both' | 'telugu' | 'english'
  * one language only.
  */
 const BOOK_ALIASES: Record<string, string> = { 'Song of Songs': 'Song of Solomon', 'Song of Solomon': 'Song of Songs' }
-function chapterIn(b: IndexedBible | null, book: string, chapter: number): Verse[] {
+export function chapterIn(b: IndexedBible | null, book: string, chapter: number): Verse[] {
   return b?.byBook[book]?.[chapter] ?? (BOOK_ALIASES[book] ? b?.byBook[BOOK_ALIASES[book]]?.[chapter] : undefined) ?? []
 }
-const chaptersIn = (b: IndexedBible | null, book: string): number =>
+export const chaptersIn = (b: IndexedBible | null, book: string): number =>
   b?.chapters[book] ?? (BOOK_ALIASES[book] ? b?.chapters[BOOK_ALIASES[book]] : undefined) ?? 0
 
 /**

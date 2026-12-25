@@ -2,6 +2,7 @@ import { listSongs, getSong } from './songs'
 import { loadBible } from './bible'
 import { RESPONSIVE_READING, type Pick, type PsalmPart, type ServiceEnvelope, type ServiceItem, type ServiceLang } from './buildService'
 import { resolvePsalmPart } from './psalms'
+import { parseScriptureTitle, resolveScripturePart, SCRIPTURE_READING, type ScripturePart } from './scripture'
 
 /**
  * Recover editable picks from a finished deck.
@@ -65,7 +66,7 @@ function langOf(item: ServiceItem): ServiceLang {
   let en = false
   for (const s of item.slides ?? []) {
     // A reading's opening card is always in both languages, whatever the verses are.
-    if (s.label === RESPONSIVE_READING) continue
+    if (s.label === RESPONSIVE_READING || s.label === SCRIPTURE_READING) continue
     for (const l of s.lines ?? []) {
       if (!l || !l.trim()) continue
       if (TELUGU.test(l)) te = true
@@ -91,7 +92,8 @@ export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovere
   }
 
   // Only pay for the bibles if the deck actually has a reading in it.
-  const wantsPsalm = items.some((it) => PSALM.test(String(it.title ?? '')))
+  const isScripture = (it: ServiceItem): boolean => it.slides?.[0]?.label === SCRIPTURE_READING
+  const wantsPsalm = items.some((it) => PSALM.test(String(it.title ?? '')) || isScripture(it))
   const [te, en] = wantsPsalm
     ? await Promise.all([loadBible('telugu'), loadBible('web')])
     : [null, null]
@@ -101,6 +103,21 @@ export async function picksFromDeck(envelope: ServiceEnvelope): Promise<Recovere
     const hasWords = (it.slides ?? []).some((s) => (s.lines ?? []).some((l) => l && l.trim()))
     if (!hasWords) {
       dropped.push({ title: title || 'Untitled', reason: 'no words on it — a countdown, media or a blank card' })
+      continue
+    }
+
+    // A Bible reading is known by its card, not its title: "Psalms 23" or
+    // "John 3" alone could be anything.
+    if (isScripture(it)) {
+      const ranges = parseScriptureTitle(title, te?.order ?? [])
+      const parts: ScripturePart[] = []
+      for (const r of ranges ?? []) {
+        const part = resolveScripturePart(te, en, r)
+        if (part) parts.push(part)
+        else dropped.push({ title: `${r.book} ${r.chapter}`, reason: 'that Bible reference could not be read' })
+      }
+      if (!ranges) dropped.push({ title: title || 'Untitled', reason: 'that Bible reference could not be read' })
+      if (parts.length) picks.push({ key: `b-${i}`, type: 'scripture', passages: parts, lang: langOf(it) })
       continue
     }
 
